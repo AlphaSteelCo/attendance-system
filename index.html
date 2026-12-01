@@ -5887,7 +5887,7 @@ function openManageDepts(){
 }
 /* ===== ئاگادارکردنەوەی Web Push بۆ سەرپەرشتیار (ڕۆژانە) ===== */
 // کلیلی گشتی VAPID لێرە دابنێ (دوای دروستکردنی بە: npx web-push generate-vapid-keys)
-const VAPID_PUBLIC_KEY = 'BCybbfW3j4WTdJGyrHGydo05cJrkjjyp64Kt5jFWwqYqV2tAEIPC2yhW4sfQH0ONuVutOoRx1U3BCqrxfVh8nkE';
+const VAPID_PUBLIC_KEY = '';
 function pushSupported(){
   return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
 }
@@ -5965,11 +5965,16 @@ async function updatePushBtn(){
   const active = pushRegistered() && Notification.permission==='granted';
   b.classList.toggle('off', !active);
   b.textContent = active ? '🔔' : '🔕';
-  if(!active && Notification.permission==='granted'){
+  // ئەگەر ڕێگە دراوە: یەکجار لە هەر کۆبوونەوەیەک دووبارە تۆمار دەکرێت، بۆ ئەوەی ئەگەر سێرڤەر ڕیزەکەی سڕیبێتەوە بگەڕێتەوە
+  if(Notification.permission==='granted' && !sessionStorage.getItem('att_push_synced')){
     try{
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
-      if(sub){ await registerPushSub(sub); b.classList.remove('off'); b.textContent = '🔔'; }
+      if(sub){
+        await registerPushSub(sub);
+        sessionStorage.setItem('att_push_synced','1');
+        b.classList.remove('off'); b.textContent = '🔔';
+      }
     }catch(e){}
   }
 }
