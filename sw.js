@@ -5,14 +5,20 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
-  const title = data.title || 'ئامادەبوونی ڕۆژانە';
+  const title = data.title || '📋 ئامادەبوونی ڕۆژانە';
+  const base = self.registration.scope;
   const options = {
     body: data.body || 'تکایە ئامادەبوونی ئەمڕۆ تۆمار بکە',
+    icon:  new URL('icon-192.png', base).href,   // وێنەی گەورە لای ڕاست
+    badge: new URL('badge-96.png', base).href,   // ئایکۆنی بچووکی سپی لە شریتی سەرەوە (دەبێت ڕەنگی تاک و باکگراوندی شەفاف بێت)
+    vibrate: [200, 100, 200],                    // لەرینەوە
     tag: 'daily-reminder',      // ئەگەر چەند جار نێردرا، یەک ئاگادارکردنەوە دەمێنێت
     renotify: true,
     dir: 'rtl',
     lang: 'ckb',
-    data: { url: data.url || self.registration.scope }
+    timestamp: Date.now(),
+    actions: [{ action: 'open', title: '📝 تۆمارکردن' }],
+    data: { url: data.url || base }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
