@@ -5916,6 +5916,25 @@ async function registerPushSub(sub){
   if(error) throw error;
   localStorage.setItem('att_push_dept', String(currentUser.deptId));
 }
+// ئەگەر subscriptionی کۆن بە کلیلێکی VAPIDی جیاواز دروست کرابێت، لادەبرێت و بە کلیلی ئێستا دووبارە دروست دەکرێت
+async function ensurePushSub(reg){
+  const want = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+  let sub = await reg.pushManager.getSubscription();
+  if(sub){
+    const have = (sub.options && sub.options.applicationServerKey) ? new Uint8Array(sub.options.applicationServerKey) : null;
+    const same = !!have && have.length===want.length && have.every((v,i)=>v===want[i]);
+    if(!same){
+      try{
+        if(!supabaseClient) initSupabaseClient();
+        if(supabaseClient) await supabaseClient.rpc('unregister_push', { p_endpoint: sub.endpoint });
+      }catch(e){}
+      try{ await sub.unsubscribe(); }catch(e){}
+      sub = null;
+    }
+  }
+  if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: want });
+  return sub;
+}
 async function enablePush(){
   if(!pushSupported()){ showToast('ئەم براوزەرە پشتگیری ئاگادارکردنەوە ناکات'); return; }
   if(!VAPID_PUBLIC_KEY){ showToast('کلیلی VAPID دانەنراوە'); return; }
@@ -5924,8 +5943,7 @@ async function enablePush(){
     const perm = await Notification.requestPermission();
     if(perm!=='granted'){ showToast('ڕێگەت بە ئاگادارکردنەوە نەدا'); updatePushBtn(); return; }
     const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) });
+    const sub = await ensurePushSub(reg);
     await registerPushSub(sub);
     showToast('ئاگادارکردنەوەی ڕۆژانە چالاک کرا 🔔');
   }catch(e){
@@ -5969,12 +5987,10 @@ async function updatePushBtn(){
   if(Notification.permission==='granted' && !sessionStorage.getItem('att_push_synced')){
     try{
       const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if(sub){
-        await registerPushSub(sub);
-        sessionStorage.setItem('att_push_synced','1');
-        b.classList.remove('off'); b.textContent = '🔔';
-      }
+      const sub = await ensurePushSub(reg);
+      await registerPushSub(sub);
+      sessionStorage.setItem('att_push_synced','1');
+      b.classList.remove('off'); b.textContent = '🔔';
     }catch(e){}
   }
 }
