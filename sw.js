@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
   const base = self.registration.scope;
   const options = {
     body: data.body || 'تکایە ئامادەبوونی ئەمڕۆ تۆمار بکە',
-    icon:  new URL('icon-192.png', base).href,   // وێنەی گەورە لای ڕاست
+    icon:  new URL('icon-512.png', base).href,   // وێنەی گەورە لای ڕاست
     badge: new URL('badge-96.png', base).href,   // ئایکۆنی بچووکی سپی لە شریتی سەرەوە (دەبێت ڕەنگی تاک و باکگراوندی شەفاف بێت)
     vibrate: [200, 100, 200],                    // لەرینەوە
     tag: 'daily-reminder',      // ئەگەر چەند جار نێردرا، یەک ئاگادارکردنەوە دەمێنێت
