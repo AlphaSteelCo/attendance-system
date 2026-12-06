@@ -671,6 +671,16 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .stickyModalTop{background:#fff;}
   .modal.modalFlex{overflow:hidden;display:flex;flex-direction:column;}
   .modal.modalFlex > .stickyModalTop{margin-bottom:0;padding-bottom:10px;flex:0 0 auto;}
+  .daySummaryBar{flex:0 0 auto;border-top:1.5px solid var(--line);padding:8px 2px 0;margin-top:8px;background:#fff;}
+  .daySummaryBar .dsTitle{font-size:12px;font-weight:800;margin-bottom:6px;text-align:center;}
+  .daySummaryBar .dsRange{font-size:11px;color:var(--muted);font-weight:400;}
+  .dsTable{width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;}
+  .dsTable th,.dsTable td{border:1px solid var(--line);padding:5px 4px;}
+  .dsTable th{background:#f3f4f0;font-weight:800;}
+  .dsTable td:first-child{text-align:right;font-weight:700;white-space:nowrap;}
+  .dsTable tr.dsP td:first-child{color:#2e9e4f;} .dsTable tr.dsL td:first-child{color:#1565c0;}
+  .dsTable tr.dsA td:first-child{color:#e53935;} .dsTable tr.dsN td:first-child{color:var(--muted);}
+  .dsTable tr.dsT td{background:#f3f4f0;font-weight:800;}
   .modalScrollList{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;}
   .stickyModalTop .stickySearch{position:static;z-index:auto;}
 
@@ -1151,6 +1161,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <input class="miniInput stickySearch" id="allDeptsSearch" placeholder="🔍 گەڕان بە ناو یان کۆد لە هەموو بەشەکان..." oninput="renderAllDepartments()">
     </div>
     <div id="allDeptsList" class="modalScrollList"></div>
+    <div id="allDeptsDaySummary" class="daySummaryBar"></div>
   </div>
 </div>
 
@@ -4444,7 +4455,53 @@ function refreshAfterEmployeeChange(){
 /* ======================================================================
    هەموو بەشەکان: گەڕان لەنێو بەشەکان و بینینی کارمەندانی هەریەکێک
    ====================================================================== */
+/* ===== کورتەی 24 کاتژمێر (07:00 تا 07:00) لە «هەموو بەشەکان» ===== */
+// ڕۆژی ئامادەبوون لە 07:00ی بەیانییەوە دەست پێدەکات و تا 07:00ی ڕۆژی دواتر دەخایەنێت
+function attendanceReportDay(){
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if(now.getHours() < 7) d.setDate(d.getDate()-1);
+  const n = new Date(d); n.setDate(n.getDate()+1);
+  const toInt = x => x.getFullYear()*10000 + (x.getMonth()+1)*100 + x.getDate();
+  return { y:d.getFullYear(), m:d.getMonth()+1, d:d.getDate(), int:toInt(d), nextInt:toInt(n) };
+}
+function renderAllDeptsDaySummary(){
+  const box = document.getElementById('allDeptsDaySummary');
+  if(!box || !db) return;
+  if(currentUser && currentUser.uniformOnly){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  const rd = attendanceReportDay();
+  const visibleIds = getVisibleDeptIds();
+  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
+  const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase()).concat(typeof CLEAR_MONTH_DEPT_NAMES!=='undefined' ? CLEAR_MONTH_DEPT_NAMES : []);
+  const c = { present:[0,0], late:[0,0], absent:[0,0], none:[0,0] }; // [خۆماڵی, بیانی]
+  if(res.length) res[0].values.forEach(([did,dname,st,cnt])=>{
+    if(visibleIds!==null && !visibleIds.includes(did)) return;
+    const n = String(dname||'').trim().toLowerCase();
+    if(resign.includes(n)) return;                       // استیقالە هەژمار ناکرێت
+    const idx = (n.includes('foreign') || n.includes('بیانی')) ? 1 : 0;
+    const key = st==='absent' ? 'absent' : (st==='late' ? 'late' : (st==='none' ? 'none' : 'present'));
+    c[key][idx] += cnt;
+  });
+  const row = (cls,label,a)=>`<tr class="${cls}"><td>${label}</td><td>${a[0]}</td><td>${a[1]}</td><td><b>${a[0]+a[1]}</b></td></tr>`;
+  const tot = [0,1].map(i=>c.present[i]+c.late[i]+c.absent[i]+c.none[i]);
+  box.innerHTML = `
+    <div class="dsTitle">📅 ئامادەبوونی 24 کاتژمێر <div class="dsRange">07:00 ${uniFmt(rd.int)} ← 07:00 ${uniFmt(rd.nextInt)}</div></div>
+    <table class="dsTable">
+      <thead><tr><th></th><th>خۆماڵی</th><th>بیانی</th><th>کۆ</th></tr></thead>
+      <tbody>
+        ${row('dsP','✅ ئامادە',c.present)}
+        ${row('dsL','🕒 کات (درەنگ)',c.late)}
+        ${row('dsA','❌ نەهاتوو',c.absent)}
+        ${row('dsN','⏳ تۆمارنەکراو',c.none)}
+        <tr class="dsT"><td>کۆی کارمەندان</td><td>${tot[0]}</td><td>${tot[1]}</td><td>${tot[0]+tot[1]}</td></tr>
+      </tbody>
+    </table>`;
+}
+// هەر خولەکێک نوێ دەبێتەوە کاتێک پەنجەرەکە کراوەیە (بۆ ئەوەی لە 07:00 ڕۆژەکە بگۆڕێت)
+setInterval(()=>{ const m = document.getElementById('allDeptsModal'); if(m && m.classList.contains('show')) renderAllDeptsDaySummary(); }, 60000);
 function openAllDepartments(){
+  try{ renderAllDeptsDaySummary(); }catch(e){}
   const searchBox = document.getElementById('allDeptsSearch');
   if(searchBox) searchBox.value='';
   renderAllDepartments();
