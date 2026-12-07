@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content">
 <title>سیستەمی ئامادەبوونی کارمەندان</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#85CED1">
+<meta name="theme-color" content="#dbd80f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -226,9 +226,10 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 </script>
 <style>
   :root{
-    --brand:#85CED1;
+    --brand:#dbd80f;
     --brand-dark:#b9b60c;
     --bg:#f3f4f2;
+    --page-bg:#82c7c9;
     --card:#ffffff;
     --ink:#1f2420;
     --muted:#6b7268;
@@ -244,18 +245,18 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;color:var(--ink);font-family:'Noto Kufi Arabic',sans-serif;}
-  html{background:var(--bg);}
+  html{background:var(--page-bg);}
   body{min-height:100vh;background:transparent;-webkit-tap-highlight-color:transparent;}
 
   /* ---------- Animated background (3 sliding layers) ---------- */
   .bg{
-    animation:bgSlide 3s ease-in-out infinite alternate;
-    background-image:linear-gradient(-60deg,#82c7c9 50%,#FFFFFF 50%);
+    animation:bgSlide 9s ease-in-out infinite alternate;
+    background-image:linear-gradient(-60deg,#9dd3d5 50%,#FFFFFF 50%);
     bottom:0;left:-50%;right:-50%;top:0;opacity:.5;
     position:fixed;z-index:-1;pointer-events:none;will-change:transform;
   }
-  .bg2{animation-direction:alternate-reverse;animation-duration:4s;}
-  .bg3{animation-duration:5s;}
+  .bg2{animation-direction:alternate-reverse;animation-duration:12s;}
+  .bg3{animation-duration:15s;}
   @keyframes bgSlide{0%{transform:translateX(-25%);}100%{transform:translateX(25%);}}
   @media (prefers-reduced-motion:reduce){.bg{animation:none;}}
   @media print{.bg{display:none;}}
@@ -265,13 +266,13 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   /* ---------- Boot Loader ---------- */
   #bootLoader{
     position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-    background:linear-gradient(160deg,#fbfbe8,var(--bg));transition:opacity .4s ease, visibility .4s ease;
+    background:linear-gradient(160deg,#d6efef,var(--page-bg));transition:opacity .4s ease, visibility .4s ease;
   }
   #bootLoader.hide{opacity:0;visibility:hidden;pointer-events:none;}
   /* ---------- Offline Required Overlay ---------- */
   #offlineOverlay{
     position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    background:linear-gradient(160deg,#fbfbe8,var(--bg));text-align:center;padding:24px;
+    background:linear-gradient(160deg,#d6efef,var(--page-bg));text-align:center;padding:24px;
   }
   #offlineOverlay.show{display:flex;}
   .offlineIcon{font-size:52px;}
@@ -626,7 +627,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .fcFoot .fcNav{flex:0 0 28%;}
   .fcFoot .btn:disabled{opacity:.4;}
   .noteBtn{padding:7px 9px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-size:14px;color:var(--muted);flex-shrink:0;line-height:1;margin-inline-end:6px;}
-  .noteBtn.has-note{background:#fff7d6;border-color:#85CED1;color:#8a7c00;}
+  .noteBtn.has-note{background:#fff7d6;border-color:#dbd80f;color:#8a7c00;}
   .noteBox{margin-top:6px;display:none;}
   .noteBox.show{display:block;}
   .noteBox textarea{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical;box-sizing:border-box;}
@@ -671,7 +672,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .stickyModalTop{background:#fff;}
   .modal.modalFlex{overflow:hidden;display:flex;flex-direction:column;}
   .modal.modalFlex > .stickyModalTop{margin-bottom:0;padding-bottom:10px;flex:0 0 auto;}
-  .daySummaryBar{flex:0 0 auto;border-top:1.5px solid var(--line);padding:8px 2px 0;margin-top:8px;background:#fff;}
+  .daySummaryBar{border:1.5px solid var(--line);border-radius:12px;padding:10px 8px;margin:12px 0 4px;background:#fff;}
   .daySummaryBar .dsTitle{font-size:12px;font-weight:800;margin-bottom:6px;text-align:center;}
   .daySummaryBar .dsRange{font-size:11px;color:var(--muted);font-weight:400;}
   .dsTable{width:100%;border-collapse:collapse;font-size:12.5px;text-align:center;}
@@ -796,11 +797,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .uploadText{font-size:13px;color:var(--muted);line-height:1.7;}
   .uploadRetry{display:none;margin-top:16px;width:100%;padding:12px;border:none;border-radius:12px;background:var(--brand);color:#2c2c00;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;}
   .uploadRetry:active{background:var(--brand-dark);}
-  #uploadOverlay.failed .uploadSpinner,#uploadOverlay.done .uploadSpinner,#uploadOverlay.warn .uploadSpinner{display:none;}
-  #uploadOverlay.failed .uploadIcon,#uploadOverlay.done .uploadIcon,#uploadOverlay.warn .uploadIcon{display:block;}
+  #uploadOverlay.failed .uploadSpinner,#uploadOverlay.done .uploadSpinner{display:none;}
+  #uploadOverlay.failed .uploadIcon,#uploadOverlay.done .uploadIcon{display:block;}
   #uploadOverlay.failed .uploadRetry{display:block;}
-  .uploadOk{display:none;margin-top:16px;width:100%;padding:12px;border:none;border-radius:12px;background:var(--brand);color:#2c2c00;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;}
-  #uploadOverlay.warn .uploadOk{display:block;}
 
   .toast{
     position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
@@ -1035,7 +1034,6 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     <div class="uploadTitle" id="uploadTitle">ئەپڵۆدکردن...</div>
     <div class="uploadText" id="uploadText">تکایە چاوەڕێبە تا داتا دەنێردرێت بۆ داتابەیس. سیستەمەکە دامەخە.</div>
     <button type="button" class="uploadRetry" onclick="retryUpload()">🔄 هەوڵبدەرەوە</button>
-    <button type="button" class="uploadOk" onclick="hideUploadOverlay()">باشە، تێگەیشتم</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -1165,7 +1163,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
     <div class="modalScrollList">
       <div id="allDeptsList"></div>
-      <div id="allDeptsDaySummary" class="daySummaryBar" style="margin-top:12px;"></div>
+      <div id="allDeptsDaySummary" class="daySummaryBar"></div>
     </div>
   </div>
 </div>
@@ -2183,9 +2181,7 @@ function retryOnlineCheck(){
     showToast('هێشتا ئینتەرنێت نییە، تکایە وای‌فای یان داتای مۆبایل چالاک بکە');
   }
 }
-let dirtyGen = 0; // ژمارەی گۆڕانکاری ناوخۆیی، بۆ ئەوەی لە کاتی ئەپڵۆددا گۆڕانکاری نوێ وەک "نێردراو" نەژمێردرێت
 function markLocalDirty(){
-  dirtyGen++;
   localDirty = true;
   try{ localStorage.setItem('att_local_dirty','1'); }catch(e){}
 }
@@ -6464,243 +6460,25 @@ function withTimeout(promise, ms){
   ]).finally(()=> clearTimeout(timer));
 }
 
-/* ======================================================================
-   هاوکاتکردنی چەند سەرپەرشتیار لەسەر یەک داتابەیس
-   پێشتر: هەر ئامێرێک هەموو داتابەیسەکەی دەنارد و داتای ئامێرەکانی تری دەنووسییەوە.
-   ئێستا: (١) ئەپڵۆد تەنها ئەو کاتە دەچێت کە cloud لە دوایین هاوکاتکردنەوە نەگۆڕابێت،
-          (٢) ئەگەر گۆڕابوو، داتای cloud دەهێنرێت و گۆڕانکارییەکانی ئەم ئامێرە لەگەڵی تێکەڵ دەکرێن،
-          (٣) مۆری کاتی ئەپڵۆد هەمیشە لە مۆری پێشوو نوێترە، تەنانەت ئەگەر کاتژمێری مۆبایل هەڵە بێت.
-   ====================================================================== */
-let uploadNotMerged = false; // ڕاستە ئەگەر نەتوانرا گۆڕانکارییەکان تێکەڵ بکرێن و داتای cloud جێگەی گرتەوە
-let baseBytes = null; // وێنەی داتابەیس لە دوایین هاوکاتکردنی سەرکەوتوو (بنەمای تێکەڵکردن)
-async function idbPutKey(key, bytes){
-  const idb = await openOfflineIdb();
-  if(!idb) return false;
-  return new Promise(resolve=>{
-    try{
-      const tx = idb.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(bytes, key);
-      tx.oncomplete = ()=> resolve(true);
-      tx.onerror = ()=> resolve(false);
-    }catch(e){ resolve(false); }
-  });
-}
-async function idbGetKey(key){
-  const idb = await openOfflineIdb();
-  if(!idb) return null;
-  return new Promise(resolve=>{
-    try{
-      const tx = idb.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = ()=>{
-        const v = req.result;
-        if(!v){ resolve(null); return; }
-        resolve(v instanceof Uint8Array ? v : new Uint8Array(v));
-      };
-      req.onerror = ()=> resolve(null);
-    }catch(e){ resolve(null); }
-  });
-}
-function setBase(bytes){
-  baseBytes = bytes;
-  idbPutKey('att_base_bytes', bytes).catch(()=>{});
-}
-function nextSyncStamp(){
-  let t = Date.now();
-  if(lastSyncedAt){
-    const l = new Date(lastSyncedAt).getTime();
-    if(!isNaN(l) && t <= l) t = l + 1;
-  }
-  return new Date(t).toISOString();
-}
-
-// کلیلی سروشتی خشتەکان (ئەو خشتانەی id ـی ئۆتۆماتیک کلیلی ڕاستەقینە نییە)
-const MERGE_NATURAL_KEYS = {
-  attendance: ['year','month','day','shift_id'],
-  employee_attendance: ['year','month','day','employee_id'],
-  limited_admin_depts: ['admin_id','dept_id']
-};
-// خشتەکانی کە خشتەی تر بە id ـیان ئاماژە دەکەن: ئەگەر id ـی هاوشێوە بە دوو ئامێر دروست بوو، تێکەڵکردن ڕادەگیرێت
-const MERGE_REFERENCED_ID_TABLES = ['employees','departments','shifts','limited_admins'];
-
-function mergeTableNames(d){
-  const r = d.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`);
-  return r.length ? r[0].values.map(v=>v[0]) : [];
-}
-function mergeTableCols(d,t){
-  try{
-    const r = d.exec(`PRAGMA table_info("${t}")`);
-    return r.length ? r[0].values.map(v=>({name:v[1], pk:v[5]})) : null;
-  }catch(e){ return null; }
-}
-function mergeReadRows(d,t,cols){
-  const r = d.exec(`SELECT ${cols.map(c=>`"${c}"`).join(',')} FROM "${t}"`);
-  return r.length ? r[0].values : [];
-}
-function mergeKeyOf(row, cols, keyCols){
-  return JSON.stringify(keyCols.map(k=>row[cols.indexOf(k)]));
-}
-
-// remoteDb: داتای نوێی cloud (دەبێتە ئەنجام) | localDb: داتای ئەم ئامێرە | baseDb: داتای دوایین هاوکاتکردن
-// هەر گۆڕانکارییەک کە ئەم ئامێرە کردوویەتی (زیادکردن، دەستکاری، سڕینەوە) دەخرێتە سەر داتای cloud.
-function mergeThreeWay(remoteDb, localDb, baseDb){
-  for(const t of mergeTableNames(localDb)){
-    const lcols = mergeTableCols(localDb,t), rcols = mergeTableCols(remoteDb,t), bcols = mergeTableCols(baseDb,t);
-    if(!lcols || !rcols || !bcols) continue; // خشتەی نوێ لە یەکێک لایەنەکان: بەبێ دەستکاری دەمێنێتەوە
-    const rset = new Set(rcols.map(c=>c.name)), bset = new Set(bcols.map(c=>c.name));
-    const cols = lcols.map(c=>c.name).filter(n=>rset.has(n));
-    const cmpCols = cols.filter(n=>bset.has(n));
-    const natural = MERGE_NATURAL_KEYS[t];
-    let keyCols = natural || lcols.filter(c=>c.pk>0).sort((x,y)=>x.pk-y.pk).map(c=>c.name);
-    if(!keyCols.length) keyCols = cmpCols;
-    if(!keyCols.every(k=>cmpCols.includes(k))) continue;
-    const isIdTable = !natural && keyCols.length===1 && keyCols[0]==='id';
-    const writeCols = natural ? cols.filter(c=>c!=='id') : cols;
-
-    const lRows = mergeReadRows(localDb,t,cols);
-    const bRows = mergeReadRows(baseDb,t,cmpCols);
-    const lMap = new Map(), bMap = new Map();
-    lRows.forEach(r=>lMap.set(mergeKeyOf(r,cols,keyCols), r));
-    bRows.forEach(r=>bMap.set(mergeKeyOf(r,cmpCols,keyCols), r));
-    const cmpIdx = cmpCols.map(c=>cols.indexOf(c));
-
-    // ١) سڕینەوە
-    for(const [k,br] of bMap){
-      if(lMap.has(k)) continue;
-      const kv = keyCols.map(c=>br[cmpCols.indexOf(c)]);
-      remoteDb.run(`DELETE FROM "${t}" WHERE ${keyCols.map(c=>`"${c}" IS ?`).join(' AND ')}`, kv);
-    }
-    // ٢) زیادکردن و دەستکاری
-    for(const [k,lr] of lMap){
-      const br = bMap.get(k);
-      const isNew = !br;
-      if(!isNew && JSON.stringify(cmpIdx.map(i=>lr[i])) === JSON.stringify(br)) continue; // بێگۆڕانکاری
-      if(!isIdTable){
-        const vals = writeCols.map(c=>lr[cols.indexOf(c)]);
-        remoteDb.run(`INSERT OR REPLACE INTO "${t}" (${writeCols.map(c=>`"${c}"`).join(',')}) VALUES (${writeCols.map(()=>'?').join(',')})`, vals);
-        continue;
-      }
-      const id = lr[cols.indexOf('id')];
-      const ex = remoteDb.exec(`SELECT ${cols.map(c=>`"${c}"`).join(',')} FROM "${t}" WHERE id=?`, [id]);
-      const exRow = ex.length ? ex[0].values[0] : null;
-      if(isNew){
-        if(exRow){
-          if(JSON.stringify(exRow) === JSON.stringify(lr)) continue; // هەمان ڕیز پێشتر هەیە
-          if(MERGE_REFERENCED_ID_TABLES.includes(t)) throw new Error('id collision in '+t);
-          const wc = cols.filter(c=>c!=='id');
-          remoteDb.run(`INSERT INTO "${t}" (${wc.map(c=>`"${c}"`).join(',')}) VALUES (${wc.map(()=>'?').join(',')})`, wc.map(c=>lr[cols.indexOf(c)]));
-        }else{
-          remoteDb.run(`INSERT INTO "${t}" (${cols.map(c=>`"${c}"`).join(',')}) VALUES (${cols.map(()=>'?').join(',')})`, lr);
-        }
-      }else if(exRow){
-        const wc = cols.filter(c=>c!=='id');
-        if(wc.length) remoteDb.run(`UPDATE "${t}" SET ${wc.map(c=>`"${c}"=?`).join(',')} WHERE id=?`, wc.map(c=>lr[cols.indexOf(c)]).concat([id]));
-      }
-    }
-  }
-}
-
-// دەیەوێت داتای cloud و گۆڕانکارییەکانی ئەم ئامێرە تێکەڵ بکات. ئەگەر نەکرا null دەگەڕێنێتەوە
-function tryMerge(remoteBytes, localDb, baseBytesIn){
-  let remoteDb = null, baseDb = null;
-  try{
-    if(!remoteBytes || !baseBytesIn) return null;
-    remoteDb = new SQL.Database(remoteBytes);
-    baseDb = new SQL.Database(baseBytesIn);
-    const prev = db; db = remoteDb;
-    try{ ensureSchema(); } finally{ db = prev; }
-    mergeThreeWay(remoteDb, localDb, baseDb);
-    baseDb.close();
-    return remoteDb;
-  }catch(e){
-    console.warn('tryMerge failed', e);
-    try{ if(remoteDb) remoteDb.close(); }catch(_){}
-    try{ if(baseDb) baseDb.close(); }catch(_){}
-    return null;
-  }
-}
-
-// کاتێک cloud نوێتر بوو لەوەی ئەم ئامێرە دوایین جار بینیویەتی
-async function resolveConflictWithRemote(remoteBytes, remoteUpdatedAt){
-  const localBytes = exportDbBytes();
-  const merged = tryMerge(remoteBytes, db, baseBytes);
-  if(!merged){
-    // نەکرا تێکەڵ بکرێت: داتای cloud دەمێنێتەوە و ئەوەی ئەم ئامێرە لە باکئەپدا هەڵدەگیرێت
-    await saveAutoBackupSnapshot(localBytes);
-    loadDbFromBytes(remoteBytes);
-    setBase(remoteBytes);
-    lastSyncedAt = remoteUpdatedAt;
-    localStorage.setItem('att_last_synced_at', lastSyncedAt);
-    persistLocal(true);
-    try{ refreshUIAfterSync(); }catch(e){}
-    uploadNotMerged = true;
-    return 'remoteWins';
-  }
-  db = merged;
-  setBase(remoteBytes);
-  lastSyncedAt = remoteUpdatedAt;
-  localStorage.setItem('att_last_synced_at', lastSyncedAt);
-  persistLocal(); // هێشتا نەنێردراوە، بۆیە dirty دەمێنێتەوە
-  return 'merged';
-}
-
 async function uploadToSupabase(){
   if(!isOnline()){ setSyncStatus('offline'); return false; }
   if(!supabaseClient) initSupabaseClient();
   if(!supabaseClient){ setSyncStatus('needAuth'); return false; }
   try{
-    let didMerge = false;
-    for(let attempt=0; attempt<4; attempt++){
-      const genAtExport = dirtyGen;
-      const bytes = exportDbBytes();
-      const dbBase64 = bytesToBase64(bytes);
-      const stamp = nextSyncStamp();
-      let won = false;
-      if(!lastSyncedAt){
-        // یەکەم جار (هیچ ڕیزێک لە cloud نییە)
-        const {error} = await withTimeout(supabaseClient.from(SUPABASE_TABLE).upsert({
-          app_id:SUPABASE_APP_ID, db_base64:dbBase64, updated_at:stamp
-        },{onConflict:'app_id'}), 12000);
-        if(error) throw error;
-        won = true;
-      }else{
-        // تەنها ئەگەر cloud هێشتا هەمان وەشانی دوایین هاوکاتکردن بێت دەنووسرێت
-        const {data,error} = await withTimeout(supabaseClient.from(SUPABASE_TABLE)
-          .update({db_base64:dbBase64, updated_at:stamp})
-          .eq('app_id',SUPABASE_APP_ID).eq('updated_at',lastSyncedAt)
-          .select('app_id'), 12000);
-        if(error) throw error;
-        won = !!(data && data.length);
-      }
-      if(won){
-        // دڵنیابوونەوە: دووبارە لە cloud دەخوێنینەوە کە وەشانەکەی ئێمە (یان نوێتر) لەوێیە
-        const vr = await withTimeout(supabaseClient.from(SUPABASE_TABLE)
-          .select('updated_at').eq('app_id',SUPABASE_APP_ID).maybeSingle(), 12000);
-        if(vr.error) throw vr.error;
-        if(!vr.data || new Date(vr.data.updated_at).getTime() < new Date(stamp).getTime()){
-          throw new Error('upload verification failed');
-        }
-        lastSyncedAt = stamp;
-        localStorage.setItem('att_last_synced_at', stamp);
-        setBase(bytes);
-        if(genAtExport === dirtyGen) persistLocal(true); else persistLocal();
-        setSyncStatus('synced');
-        if(didMerge){
-          try{ refreshUIAfterSync(); }catch(e){}
-          showToast('گۆڕانکارییەکانی سەرپەرشتیارانی تر لەگەڵ گۆڕانکارییەکانت تێکەڵ کران ✓');
-        }
-        return true;
-      }
-      // کێشە: کەسێکی تر لە ماوەی ئەم کاتەدا داتای نوێی ناردووە
-      const rr = await withTimeout(supabaseClient.from(SUPABASE_TABLE)
-        .select('db_base64,updated_at').eq('app_id',SUPABASE_APP_ID).maybeSingle(), 20000);
-      if(rr.error) throw rr.error;
-      if(!rr.data || !rr.data.db_base64){ lastSyncedAt = null; continue; }
-      const outcome = await resolveConflictWithRemote(base64ToBytes(rr.data.db_base64), rr.data.updated_at);
-      if(outcome === 'remoteWins'){ setSyncStatus('synced'); if(!uploadBusy) alert('کەسێکی تر هاوکات داتای گۆڕیوە و نەتوانرا گۆڕانکارییەکانت تێکەڵ بکرێن. نوێترین داتا هێنرا و گۆڕانکارییەکانت لە "باکئەپی خۆکار" هەڵگیراون.'); return true; }
-      didMerge = true;
-    }
-    throw new Error('too many sync conflicts');
+    const bytes=exportDbBytes();
+    const dbBase64=bytesToBase64(bytes);
+    const nowIso=new Date().toISOString();
+    const {error}=await withTimeout(supabaseClient.from(SUPABASE_TABLE).upsert({
+      app_id:SUPABASE_APP_ID,
+      db_base64:dbBase64,
+      updated_at:nowIso
+    },{onConflict:'app_id'}), 12000);
+    if(error) throw error;
+    lastSyncedAt=nowIso;
+    localStorage.setItem('att_last_synced_at', nowIso);
+    persistLocal(true);
+    setSyncStatus('synced');
+    return true;
   }catch(e){
     console.error('Supabase upload failed',e);
     setSyncStatus(isOnline() ? 'error' : 'offline');
@@ -6725,9 +6503,7 @@ async function downloadFromSupabase(){
       .maybeSingle(), 12000);
     if(error) throw error;
     if(!data || !data.db_base64) return {ok:false, empty:true};
-    const remoteBytes = base64ToBytes(data.db_base64);
-    loadDbFromBytes(remoteBytes);
-    setBase(remoteBytes);
+    loadDbFromBytes(base64ToBytes(data.db_base64));
     persistLocal(true);
     lastSyncedAt = data.updated_at || new Date().toISOString();
     localStorage.setItem('att_last_synced_at', lastSyncedAt);
@@ -6745,14 +6521,9 @@ let uploadBusy=false, uploadRerun=false;
 function showUploadOverlay(state){
   const ov=document.getElementById('uploadOverlay');
   if(!ov) return;
-  ov.classList.remove('failed','done','warn');
+  ov.classList.remove('failed','done');
   const t=document.getElementById('uploadTitle'), x=document.getElementById('uploadText'), ic=document.getElementById('uploadIcon');
-  if(state==='warn'){
-    ov.classList.add('warn');
-    ic.textContent='⚠️';
-    t.textContent='گۆڕانکارییەکانت نەپارێزران';
-    x.textContent='کەسێکی تر هاوکات داتای گۆڕیوە و نەتوانرا گۆڕانکارییەکانت تێکەڵ بکرێن. نوێترین داتا هێنرا و گۆڕانکارییەکانی پێشووت لە "باکئەپی خۆکار" هەڵگیراون. تکایە دووبارە تۆماری بکەرەوە و دڵنیابەرەوە.';
-  }else if(state==='failed'){
+  if(state==='failed'){
     ov.classList.add('failed');
     ic.textContent='⚠️';
     t.textContent='ئەپڵۆد سەرکەوتوو نەبوو';
@@ -6772,7 +6543,7 @@ function showUploadOverlay(state){
 }
 function hideUploadOverlay(){
   const ov=document.getElementById('uploadOverlay');
-  if(ov) ov.classList.remove('show','failed','done','warn');
+  if(ov) ov.classList.remove('show','failed','done');
 }
 async function uploadWithIndicator(){
   if(uploadBusy){ uploadRerun=true; return; }
@@ -6783,15 +6554,11 @@ async function uploadWithIndicator(){
   try{
     // ئەگەر هاوکاتکردنێکی تر بەڕێوەیە، چاوەڕێی دەکەین
     for(let i=0;i<50 && syncInFlight;i++) await new Promise(r=>setTimeout(r,100));
-    uploadNotMerged = false;
     ok = await uploadToSupabase();
   }catch(e){ ok=false; }
   uploadBusy=false;
   if(uploadRerun){ uploadRerun=false; return uploadWithIndicator(); }
-  if(ok && uploadNotMerged){
-    uploadNotMerged = false;
-    showUploadOverlay('warn');
-  }else if(ok){
+  if(ok){
     showUploadOverlay('done');
     setTimeout(()=>{ if(!uploadBusy) hideUploadOverlay(); }, 900);
   }else{
@@ -7001,11 +6768,6 @@ function hideBootLoader(){
     document.querySelector('#offlineOverlay .offlineText').textContent = 'نەتوانرا پەیوەندی بە داتابەیسی ئۆنڵاین بکرێت. تکایە وای‌فای یان داتای مۆبایل بپشکنە و دووبارە هەوڵ بدەوە.';
     return;
   }
-  // ئەگەر لە جاری پێشوو گۆڕانکاری نەنێردراو مابێتەوە، پێش ئەوەی داتای cloud بیسڕێتەوە هەڵیدەگرین
-  let pendingLocal = null, pendingBase = null;
-  if(localDirty){
-    try{ pendingLocal = await idbGetBytes(); pendingBase = await idbGetKey('att_base_bytes'); }catch(e){}
-  }
   let dlRes = await downloadFromSupabase();
   if(!dlRes.ok && dlRes.empty){
     // تەنها کاتێک Supabase ڕاستەوخۆ دەڵێت هیچ ڕیکۆردێک نییە (یەکەم جار بەکارهێنانە)،
@@ -7029,18 +6791,6 @@ function hideBootLoader(){
     document.querySelector('#offlineOverlay .offlineText').textContent = 'نەتوانرا داتا لە ئینتەرنێتەوە بهێنرێت. تکایە دڵنیابەرەوە لە پەیوەندی ئینتەرنێتەکەت و دووبارە هەوڵ بدەوە.';
     window.addEventListener('online', ()=> location.reload(), {once:true});
     return;
-  }
-  if(pendingLocal){
-    try{
-      await saveAutoBackupSnapshot(pendingLocal);
-      let ok = false;
-      if(pendingBase && baseBytes){
-        const localDb = new SQL.Database(pendingLocal);
-        const merged = tryMerge(baseBytes, localDb, pendingBase);
-        if(merged){ db = merged; persistLocal(); ok = true; showToast('گۆڕانکارییە نەنێردراوەکانی جاری پێشوو گەڕانەوە و دەنێردرێن ✓'); }
-      }
-      if(!ok) alert('لە جاری پێشوو گۆڕانکاری هەبوو کە نەنێردرابوو و نەتوانرا خۆکارانە بگەڕێنرێتەوە. لە "باکئەپی خۆکار" هەڵگیراوە.');
-    }catch(e){ console.warn('pending reconcile failed', e); }
   }
   refreshSyncStatusUI();
 
