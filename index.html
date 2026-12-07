@@ -2,13 +2,15 @@
 <!-- saved from url=(0043)file:///C:/Users/Hcc/Downloads/index_4.html -->
 <html lang="ckb" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>سیستەمی ئامادەبوونی کارمەندان</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#82c7c9">
+<meta name="color-scheme" content="light">
+<meta name="msapplication-navbutton-color" content="#82c7c9">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ئامادەبوونی کارمەندان">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
@@ -245,7 +247,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;color:var(--ink);font-family:'Noto Kufi Arabic',sans-serif;}
-  html{background:var(--page-bg);}
+  html{background:var(--page-bg);color-scheme:light;}
+  html::after{content:'';position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom,0px);background:var(--page-bg);pointer-events:none;z-index:2147483647;}
   body{min-height:100vh;background:transparent;-webkit-tap-highlight-color:transparent;}
 
   /* ---------- Animated background (3 sliding layers) ---------- */
