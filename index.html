@@ -750,6 +750,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .settingsCardTitle{font-weight:800;font-size:13.5px;margin-bottom:2px;}
   .settingsCardDesc{font-size:11.5px;color:var(--muted);line-height:1.5;}
   .settingsHint{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;}
+  .eaMonthTitle{font-size:14px;font-weight:800;margin:14px 0 6px;display:flex;align-items:center;gap:6px;}
+  .eaMonthTitle:first-child{margin-top:0;}
   .empAbsTblWrap{overflow-x:auto;}
   .empAbsTbl{width:100%;border-collapse:collapse;font-size:12.5px;}
   .empAbsTbl th,.empAbsTbl td{border:1px solid #888;padding:6px 7px;text-align:center;}
@@ -5766,6 +5768,11 @@ function getFilteredEmpAbs(){
   const [y,m] = v.split('-').map(Number);
   return base.filter(r=>r.y===y && r.m===m);
 }
+function groupEmpAbsByMonth(rows){
+  const groups=[]; const idx=new Map();
+  rows.forEach(r=>{ const k=r.y+'-'+r.m; if(!idx.has(k)){ idx.set(k,groups.length); groups.push({y:r.y,m:r.m,rows:[]}); } groups[idx.get(k)].rows.push(r); });
+  return groups;
+}
 function renderEmpAbsences(){
   const rows = getFilteredEmpAbs();
   const hasAny = empAbsData.rows.length>0;
@@ -5782,8 +5789,10 @@ function renderEmpAbsences(){
     return;
   }
   if(pb) pb.style.display = '';
-  const trs = rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'—') : '—')}</td><td class="eaNote">${escapeHtml(r.note)}</td></tr>`).join('');
-  const html = `<div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+  const html = groupEmpAbsByMonth(rows).map(g=>{
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote">${escapeHtml(r.note)}</td></tr>`).join('');
+    return `<div class="eaMonthTitle">${KURDISH_MONTHS[g.m-1]} ${g.y} <span class="dupBadge">${g.rows.length}</span></div><div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+  }).join('');
   list.innerHTML = html;
 }
 function printEmpAbsences(){
@@ -5802,7 +5811,10 @@ function printEmpAbsences(){
   const abs = rows.filter(r=>r.status==='absent').length;
   const late = rows.filter(r=>r.status==='late').length;
   const printedAt = new Date().toLocaleString('en-GB');
-  const trs = rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':'pr-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'—') : '—')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
+  const tablesHtml = groupEmpAbsByMonth(rows).map(g=>{
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':'pr-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
+    return `<div class="prMonth">${KURDISH_MONTHS[g.m-1]} ${g.y}</div>\n  <table>\n    <thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead>\n    <tbody>${trs}</tbody>\n  </table>`;
+  }).join('\n');
   const html = `<!DOCTYPE html>
 <html dir="rtl" lang="ckb">
 <head>
@@ -5814,7 +5826,8 @@ function printEmpAbsences(){
   .prHead{ text-align:center; margin-bottom:16px; border-bottom:2px solid #333; padding-bottom:12px; }
   .prHead h1{ margin:0 0 6px; font-size:20px; }
   .prHead .sub{ font-size:13.5px; color:#333; }
-  table{ width:100%; border-collapse:collapse; margin-top:14px; font-size:13px; }
+  .prMonth{ margin-top:18px; font-size:15px; font-weight:800; }
+  table{ width:100%; border-collapse:collapse; margin-top:6px; font-size:13px; }
   th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
   th{ background:#eee; }
   .prNote{ text-align:right; font-size:12px; }
@@ -5835,10 +5848,7 @@ function printEmpAbsences(){
     <h1>ڕۆژانی نەهاتوو و درەنگی کارمەند</h1>
     <div class="sub">کارمەند: ${escapeHtml(name)}${code ? ' &nbsp;|&nbsp; ئایدی: '+escapeHtml(String(code).toUpperCase()) : ''}${empAbsData.dept ? ' &nbsp;|&nbsp; بەش: '+escapeHtml(empAbsData.dept) : ''}${monthLabel ? ' &nbsp;|&nbsp; مانگ: '+escapeHtml(monthLabel) : ' &nbsp;|&nbsp; هەموو مانگەکان'} &nbsp;|&nbsp; ${stLabel}</div>
   </div>
-  <table>
-    <thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead>
-    <tbody>${trs}</tbody>
-  </table>
+  ${tablesHtml}
   <div class="prSummary"><span class="pr-absent">✘ نەهاتوو: ${abs}</span><span class="pr-late">🕒 درەنگ: ${late}</span><span>کۆ: ${rows.length}</span></div>
   <div class="prSign">
     <div class="prSignBox"><div class="line">سەرپەرشتیاری ڕاستەوخۆ</div></div>
