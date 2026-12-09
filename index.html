@@ -3362,7 +3362,7 @@ function renderMonthlyReport(){
     const dateChips = days.map(({day,status})=>{
       const dateStr = `${pad2(day)}/${pad2(selMonth+1)}/${selYear}`;
       const lateCls = (status==='late' ? ' late' : '') + (new Date(selYear, selMonth, day).getDay()===5 ? ' fri' : '');
-      const clickAttr = isResignationDept ? '' : ` onclick="openDayModal(${day})"`;
+      const clickAttr = isResignationDept ? '' : ` onclick="openDayModal(${day},${id})"`;
       const noClickCls = isResignationDept ? ' no-click' : '';
       return `<span class="absDateChip${lateCls}${noClickCls}"${clickAttr}>📅${dateStr}</span>`;
     }).join('');
@@ -5062,7 +5062,7 @@ function checkDailyReminder(){
 }
 
 
-function openDayModal(day){
+function openDayModal(day, focusEid){
   selDay = day;
   document.getElementById('dayModalTitle').textContent =
     `${day} ${KURDISH_MONTHS[selMonth]} ${selYear}`;
@@ -5228,6 +5228,15 @@ function openDayModal(day){
     } }
   updateDayLiveSummary();
   openModal('dayModal');
+  if(focusEid){
+    const goRow = ()=>{
+      const r = document.getElementById(`empDayRow_${focusEid}`);
+      if(!r) return;
+      try{ r.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){ r.scrollIntoView(); }
+      r.classList.remove('flashNew'); void r.offsetWidth; r.classList.add('flashNew');
+    };
+    requestAnimationFrame(()=>setTimeout(goRow, 120));
+  }
 }
 let _newIdx = 0;
 function goToNewEmployees(){
