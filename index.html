@@ -4588,7 +4588,7 @@ function renderAllDepartments(){
       div.className='listItem';
       div.style.cursor='pointer';
       const showDaily = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
-      const dailyBtn = showDaily ? `<button class="btn btn-outline btn-sm deptGoBtn" title="ڕۆژانە" onclick="event.stopPropagation();goToDeptPage('daily',${id})">📅 ڕۆژانە</button>` : '';
+      const dailyBtn = showDaily ? `<button class="btn btn-outline btn-sm deptGoBtn" title="ڕۆژانە" onclick="event.stopPropagation();goToDeptPage('daily',${id})">📅</button>` : '';
       div.innerHTML=`
         <div class="info"><b>${escapeHtml(name)}${deptChangeBadgeHtml(id)}</b><span>${empCount} کارمەند</span>${deptStalenessHtml(id)}</div>
         <div class="btns">${dailyBtn}<span class="muted">‹</span></div>`;
