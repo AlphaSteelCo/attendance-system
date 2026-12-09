@@ -4587,9 +4587,11 @@ function renderAllDepartments(){
       const div=document.createElement('div');
       div.className='listItem';
       div.style.cursor='pointer';
+      const showDaily = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
+      const dailyBtn = showDaily ? `<button class="btn btn-outline btn-sm deptGoBtn" title="ڕۆژانە" onclick="event.stopPropagation();goToDeptPage('daily',${id})">📅 ڕۆژانە</button>` : '';
       div.innerHTML=`
         <div class="info"><b>${escapeHtml(name)}${deptChangeBadgeHtml(id)}</b><span>${empCount} کارمەند</span>${deptStalenessHtml(id)}</div>
-        <div class="btns"><span class="muted">‹</span></div>`;
+        <div class="btns">${dailyBtn}<span class="muted">‹</span></div>`;
       div.onclick = ()=>openDeptDetail(id);
       wrap.appendChild(div);
     });
@@ -4598,8 +4600,8 @@ function renderAllDepartments(){
 
 let deptDetailId = null;
 // بڕۆ بۆ پەیجی ڕۆژانە یان مانگانەی ئەو بەشەی کراوەتەوە
-function goToDeptPage(tab){
-  const id = deptDetailId;
+function goToDeptPage(tab, explicitId){
+  const id = explicitId || deptDetailId;
   if(!id) return;
   const vis = getVisibleDeptIds();
   if(vis !== null && !vis.includes(id)){ showToast('ئەم بەشە بۆ تۆ نییە'); return; }
