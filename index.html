@@ -771,6 +771,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .dupTitle{font-size:13px;font-weight:800;margin:10px 0 6px;}
   .resignView .tabsRow, .resignView #calendarCard, .resignView #shiftsCard, .resignView #monthlyView, .resignView #dailyReminderBanner{display:none !important;}
   .uniformOnly .tabsRow, .uniformOnly #calendarCard, .uniformOnly #shiftsCard, .uniformOnly #monthlyView, .uniformOnly #dailyReminderBanner, .uniformOnly #empAbsLinkBtn, .uniformOnly #empHistoryLinkBtn{display:none !important;}
+  .managerView .tabsRow, .managerView #calendarCard, .managerView #shiftsCard, .managerView #monthlyView, .managerView #dailyView, .managerView #deptPickerCard, .managerView #dailyReminderBanner, .managerView #uniformReportBtn{display:none !important;}
+  .managerNote{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#fff8e1;border:1.5px solid #f0d98a;border-radius:12px;padding:10px 12px;margin-bottom:8px;}
+  .managerNote .mnText{flex:1;font-size:14px;white-space:pre-wrap;word-break:break-word;}
+  .managerNote .mnTime{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:4px;}
+  .managerNote .mnSeen{flex-shrink:0;border:1.5px solid #2e9e4f;color:#2e9e4f;background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;}
   .uniItemRow{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
   .uniItemRow label{flex:0 0 42%;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;cursor:pointer;}
   .uniItemRow .miniInput{flex:1;margin:0;}
@@ -953,6 +958,24 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <div style="display:flex;gap:8px;align-items:stretch;">
       <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="openAllDepartments()"><span class="liveIcon liveIcon1">🏢</span> هەموو بەشەکان</button>
       <button class="btn" id="uniformReportBtn" title="پۆشاک و پێڵاو" style="display:none;width:52px;padding:0;font-size:22px;background:#fff;color:var(--ink);border:1.5px solid var(--line);" onclick="openUniformReport()">👕</button>
+      </div>
+    </div>
+
+    <!-- بەڕێوەبەر: کۆی کرێکاران + نۆتی ئاگاداری -->
+    <div class="card" id="managerPanel" style="display:none;">
+      <div class="sectionTitle" id="managerTotalsTitle" style="margin-top:0;">👷 کۆی گشتی کرێکاران</div>
+      <div id="managerTotals"></div>
+      <div class="sectionTitle" id="managerNotesTitle" style="margin-top:16px;">📝 ئاگاداری و نۆتەکان</div>
+      <div id="managerNotesList"></div>
+      <div id="managerNoteBox" style="display:none;margin-top:10px;">
+        <textarea id="managerNoteInput" rows="3" placeholder="ئاگاداریەکەت بنووسە..." style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;resize:vertical;"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="addManagerNote()">پاشەکەوتکردن</button>
+          <button class="btn btn-outline" onclick="toggleManagerNoteBox(false)">هەڵوەشاندنەوە</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-start;margin-top:12px;">
+        <button class="btn" id="managerPenBtn" title="نووسینی ئاگاداری" onclick="toggleManagerNoteBox()" style="width:52px;height:52px;padding:0;font-size:22px;border-radius:50%;background:var(--ink);color:#fff;">✏️</button>
       </div>
     </div>
 
@@ -1744,6 +1767,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     <div class="pinField"><div class="pinLabel">وشەی نهێنی (٤ ژمارە)</div><div id="laPassBoxes"></div><input type="hidden" id="laPass"><button type="button" class="pinEye" id="laPassEye" onclick="togglePinVisibility('laPassBoxes','laPassEye')">👁️ پیشاندان</button></div>
 
     <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0 4px;font-size:13px;font-weight:700;cursor:pointer;"><input type="checkbox" id="laUniformOnly" onchange="toggleLaUniformOnly(this.checked)" style="margin-top:3px;"><span>👕 تەنها پۆشاک و پێڵاو<br><span class="muted" style="font-weight:400;font-size:11.5px;">هەموو بەشەکان و کارمەندەکان دەبینێت و پۆشاک و پێڵاو تۆمار دەکات، بەڵام ڕۆژانە و مانگانە نابینێت.</span></span></label>
+    <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0 4px;font-size:13px;font-weight:700;cursor:pointer;"><input type="checkbox" id="laManagerView" onchange="toggleLaManagerView(this.checked)" style="margin-top:3px;"><span>👔 بەڕێوەبەر (تەنها بینین)<br><span class="muted" style="font-weight:400;font-size:11.5px;">هەموو بەشەکان تەنها دەبینێت، کۆی کرێکاری خۆماڵی و بیانی بە تەیبڵ پیشان دەدرێت، و دەتوانێت ئاگاداری بنووسێت.</span></span></label>
     <div id="laDeptsSection">
     <div class="sectionTitle" style="margin-top:10px;">بەشەکان و دەسەڵاتی هەر بەشێک</div>
     <div class="muted" style="font-size:11.5px;margin-bottom:8px;">بەشێک هەڵبژێرە بۆ ئەوەی ئەم ئەدمینە ببینێت، پاشان دیاری بکە چ دەسەڵاتێکی تێدا هەبێت.</div>
@@ -1952,6 +1976,15 @@ function ensureSchema(){
   const laColNames = laInfo.length ? laInfo[0].values.map(v=>v[1]) : [];
   if(!laColNames.includes('uniform_only')){
     db.run(`ALTER TABLE limited_admins ADD COLUMN uniform_only INTEGER DEFAULT 0`);
+  }
+  // ئەدمینی «بەڕێوەبەر»: تەنها بینین + کۆی کرێکاران + نۆتی ئاگاداری
+  if(!laColNames.includes('manager_view')){
+    db.run(`ALTER TABLE limited_admins ADD COLUMN manager_view INTEGER DEFAULT 0`);
+  }
+  db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
+  const mnInfo = db.exec(`PRAGMA table_info(manager_notes)`);
+  if(!(mnInfo.length && mnInfo[0].values.some(v=>v[1]==='author'))){
+    db.run(`ALTER TABLE manager_notes ADD COLUMN author TEXT`);
   }
   // خشتەی چاودێری گۆڕانکاری بەش‌بەش، بۆ ئاگادارکردنەوەی ئەدمینەکان لە ئامێرێکی تر
   // کاتێک سەرپەرشتیارێک لە ئامێری خۆیەوە داتای بەشەکەی نوێ دەکاتەوە
@@ -2674,6 +2707,83 @@ function waReminderBtnHtml(deptId){
   return `<button class="waRemindBtn" onclick="event.stopPropagation();sendDeptReminderWhatsApp(${deptId})">📤 ناردنی بیرخستنەوە بە واتساپ</button>`;
 }
 
+// ===== پانێلی بەڕێوەبەر =====
+function renderManagerPanel(){
+  const panel = document.getElementById('managerPanel');
+  if(!panel) return;
+  const isMgr = !!(currentUser && currentUser.managerView);
+  const isAdm = !!(currentUser && currentUser.role==='admin');
+  panel.style.display = (isMgr || isAdm) ? '' : 'none';
+  if(!(isMgr || isAdm) || !db) return;
+  const tt = document.getElementById('managerTotalsTitle'), tb = document.getElementById('managerTotals'), nt = document.getElementById('managerNotesTitle');
+  if(tt) tt.style.display = isMgr ? '' : 'none';
+  if(tb) tb.style.display = isMgr ? '' : 'none';
+  if(nt){ nt.style.marginTop = isMgr ? '16px' : '0'; nt.textContent = isMgr ? '📝 ئاگاداری و نۆتەکان' : '📝 ئاگاداری بۆ بەڕێوەبەر'; }
+  if(isMgr) renderManagerTotals();
+  renderManagerNotes(isMgr);
+}
+function renderManagerTotals(){
+  const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase());
+  let local = 0, foreign = 0;
+  const deptRows = db.exec(`SELECT d.id, d.name, (SELECT COUNT(*) FROM employees e WHERE e.dept_id=d.id) FROM departments d`);
+  if(deptRows.length) deptRows[0].values.forEach(([did,dname,cnt])=>{
+    const n = String(dname||'').trim().toLowerCase();
+    if(CLEAR_MONTH_DEPT_NAMES.includes(n) || resign.includes(n)) return;
+    if(n.includes('foreign') || n.includes('بیانی')) foreign += cnt; else local += cnt;
+  });
+  document.getElementById('managerTotals').innerHTML = `
+    <table class="dsTable">
+      <thead><tr><th>جۆر</th><th>ژمارە</th></tr></thead>
+      <tbody>
+        <tr><td>🏠 کرێکاری خۆماڵی</td><td><b>${local}</b></td></tr>
+        <tr><td>🌍 کرێکاری بیانی</td><td><b>${foreign}</b></td></tr>
+        <tr class="dsT"><td>کۆی گشتی</td><td>${local+foreign}</td></tr>
+      </tbody>
+    </table>`;
+}
+function renderManagerNotes(isMgr){
+  const nr = db.exec(`SELECT id,text,created_at,author FROM manager_notes ORDER BY id DESC`);
+  const list = document.getElementById('managerNotesList');
+  if(!nr.length || !nr[0].values.length){
+    list.innerHTML = '<div class="muted" style="font-size:12.5px;">هیچ ئاگاداریەک نییە</div>';
+    return;
+  }
+  list.innerHTML = nr[0].values.map(([id,text,at,author])=>{
+    const who = author==='admin' ? ' • 👑 ئەدمین' : (author==='manager' ? ' • 👔 بەڕێوەبەر' : '');
+    const btn = isMgr ? `<button class="mnSeen" onclick="dismissManagerNote(${id})">👁️ بینرا</button>` : `<button class="mnSeen" style="border-color:#e53935;color:#e53935;" onclick="dismissManagerNote(${id})">🗑️ سڕینەوە</button>`;
+    return `<div class="managerNote"><div class="mnText"><span class="mnTime">🕒 ${escapeHtml(at||'')}${who}</span>${escapeHtml(text)}</div>${btn}</div>`;
+  }).join('');
+}
+function toggleManagerNoteBox(force){
+  const box = document.getElementById('managerNoteBox');
+  if(!box) return;
+  const show = (typeof force==='boolean') ? force : box.style.display==='none';
+  box.style.display = show ? '' : 'none';
+  if(show){ const t = document.getElementById('managerNoteInput'); if(t) t.focus(); }
+}
+function addManagerNote(){
+  const t = document.getElementById('managerNoteInput');
+  const text = (t.value||'').trim();
+  if(!text){ showToast('تکایە ئاگاداریەکە بنووسە'); return; }
+  const d = new Date();
+  const p = n=>String(n).padStart(2,'0');
+  const at = `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  db.run(`INSERT INTO manager_notes (text,created_at,author) VALUES (?,?,?)`,[text,at,(currentUser && currentUser.managerView)?'manager':'admin']);
+  persistLocal();
+  debouncedSync();
+  t.value = '';
+  toggleManagerNoteBox(false);
+  renderManagerPanel();
+  showToast('زیادکرا ✓');
+}
+function dismissManagerNote(id){
+  db.run(`DELETE FROM manager_notes WHERE id=?`,[id]);
+  persistLocal();
+  debouncedSync();
+  renderManagerPanel();
+}
+setInterval(()=>{ if(currentUser && (currentUser.managerView || currentUser.role==='admin')) renderManagerPanel(); }, 30000);
+
 function refreshDeptChangeBadges(){
   renderDeptPickerDropdown();
   updateDeptPickerLabel();
@@ -3021,7 +3131,7 @@ async function doLogin(){
       errEl.textContent = 'ئەم ئەدمینە هیچ بەشێکی بۆ دیاری نەکراوە، تکایە پەیوەندی بە ئەدمینی سەرەکییەوە بکە';
       return;
     }
-    currentUser = {role:'limited_admin', adminId:id, name, deptIds:acc.deptIds, deptPerms:acc.deptPerms, uniformOnly:acc.uniformOnly};
+    currentUser = {role:'limited_admin', adminId:id, name, deptIds:acc.deptIds, deptPerms:acc.deptPerms, uniformOnly:acc.uniformOnly, managerView:acc.managerView};
     resetLoginLockState();
     pinSuccess('loginPinBoxes', finishLogin);
     return;
@@ -3049,10 +3159,11 @@ function finishLogin(){
   const isFullAdmin = currentUser.role==='admin';
   const isLimitedAdmin = currentUser.role==='limited_admin';
   document.getElementById('whoName').textContent = isFullAdmin ? 'بەڕێوەبەری سیستەم' : (isLimitedAdmin ? currentUser.name : currentUser.deptName);
-  document.getElementById('whoRole').textContent = isFullAdmin ? 'دەسەڵاتی تەواو' : (isLimitedAdmin ? 'ئەدمینی سنووردار' : 'سەرپەرشتیار بەش');
+  document.getElementById('whoRole').textContent = isFullAdmin ? 'دەسەڵاتی تەواو' : (isLimitedAdmin ? (currentUser.managerView ? 'بەڕێوەبەر' : 'ئەدمینی سنووردار') : 'سەرپەرشتیار بەش');
   document.getElementById('settingsBtn').style.display = isFullAdmin ? 'flex':'none';
   document.documentElement.classList.toggle('uniformOnly', !!currentUser.uniformOnly);
-  document.getElementById('deptPickerCard').style.display = (isFullAdmin || isLimitedAdmin) ? 'block':'none';
+  document.documentElement.classList.toggle('managerView', !!currentUser.managerView);
+  document.getElementById('deptPickerCard').style.display = (isFullAdmin || (isLimitedAdmin && !currentUser.managerView)) ? 'block':'none';
   document.getElementById('allDeptsBtnCard').style.display = (isFullAdmin || isLimitedAdmin) ? 'block':'none';
   const uniRepBtn = document.getElementById('uniformReportBtn');
   if(uniRepBtn) uniRepBtn.style.display = hasUniformPerm(null) ? '' : 'none';
@@ -3078,6 +3189,7 @@ function finishLogin(){
   maybeShowChangesModal();
   updateDailyReminderNotifyBtn();
   checkDailyReminder();
+  renderManagerPanel();
 }
 
 // دەسەڵاتی ئەدمینی سنووردار: 'add' | 'edit' | 'delete' — دەسەڵات بۆ هەر بەشێک جیاوازە
@@ -3145,7 +3257,7 @@ function tryRestoreSession(){
         const acc = loadLimitedAdminAccess(rid);
         const deptIds = acc.deptIds;
         if(deptIds.length){
-          currentUser = {role:'limited_admin', adminId:rid, name, deptIds, deptPerms:acc.deptPerms, uniformOnly:acc.uniformOnly};
+          currentUser = {role:'limited_admin', adminId:rid, name, deptIds, deptPerms:acc.deptPerms, uniformOnly:acc.uniformOnly, managerView:acc.managerView};
           finishLogin();
           return true;
         }
@@ -3530,10 +3642,17 @@ function renderShiftsSummary(){
 const UNI_ITEMS = { clothes:{icon:'👕',label:'پۆشاک'}, shoes:{icon:'👟',label:'پێڵاو'} };
 // دەسەڵاتی ئەدمینی سنوردار: بەشەکان و دەسەڵاتەکان. «تەنها پۆشاک» = هەموو بەشەکان + تەنها 👕
 function loadLimitedAdminAccess(id){
-  const u = db.exec(`SELECT uniform_only FROM limited_admins WHERE id=${id}`);
+  const u = db.exec(`SELECT uniform_only, manager_view FROM limited_admins WHERE id=${id}`);
   const uniformOnly = !!(u.length && u[0].values.length && u[0].values[0][0]);
+  const managerView = !!(u.length && u[0].values.length && u[0].values[0][1]);
   const deptIds = [], deptPerms = {};
-  if(uniformOnly){
+  if(managerView){
+    const d = db.exec(`SELECT id FROM departments ORDER BY id`);
+    if(d.length) d[0].values.forEach(([did])=>{
+      deptIds.push(did);
+      deptPerms[did] = {canAdd:false, canEdit:false, canDelete:false, canDaily:false, canUniform:false};
+    });
+  }else if(uniformOnly){
     const d = db.exec(`SELECT id FROM departments ORDER BY id`);
     if(d.length) d[0].values.forEach(([did])=>{
       deptIds.push(did);
@@ -3546,7 +3665,7 @@ function loadLimitedAdminAccess(id){
       deptPerms[did] = {canAdd:!!ca, canEdit:!!ce, canDelete:!!cd, canDaily:!!cdaily, canUniform:!!cu};
     });
   }
-  return {deptIds, deptPerms, uniformOnly};
+  return {deptIds, deptPerms, uniformOnly, managerView};
 }
 function hasUniformPerm(deptId){
   if(!currentUser) return false;
@@ -4596,7 +4715,7 @@ function renderAllDepartments(){
       const div=document.createElement('div');
       div.className='listItem' + (isDeptStale(id) ? ' deptStale' : '');
       div.style.cursor='pointer';
-      const showDaily = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
+      const showDaily = !(currentUser && (currentUser.uniformOnly || currentUser.managerView)) && !isClearMonthDept(id);
       const dailyBtn = showDaily ? `<button class="btn btn-outline btn-sm deptGoBtn" title="ڕۆژانە" onclick="event.stopPropagation();goToDeptPage('daily',${id})">📅</button>` : '';
       div.innerHTML=`
         <div class="info"><b>${escapeHtml(name)}${deptChangeBadgeHtml(id)}</b><span>${empCount} کارمەند</span>${deptStalenessHtml(id)}</div>
@@ -4628,7 +4747,7 @@ function openDeptDetail(id){
   }
   deptDetailId = id;
   clearDeptChange(id);
-  const showGo = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
+  const showGo = !(currentUser && (currentUser.uniformOnly || currentUser.managerView)) && !isClearMonthDept(id);
   ['deptDetailDailyBtn'].forEach(bid=>{ const b=document.getElementById(bid); if(b) b.style.display = showGo ? '' : 'none'; });
   const res = db.exec(`SELECT name FROM departments WHERE id=${id}`);
   const deptName = res.length && res[0].values.length ? res[0].values[0][0] : '';
@@ -6142,18 +6261,18 @@ function openManageLimitedAdmins(){
 function renderLimitedAdminsList(){
   const wrap = document.getElementById('limitedAdminsList');
   wrap.innerHTML='';
-  const res = db.exec(`SELECT id,name,uniform_only FROM limited_admins ORDER BY name`);
+  const res = db.exec(`SELECT id,name,uniform_only,manager_view FROM limited_admins ORDER BY name`);
   if(!res.length || !res[0].values.length){
     wrap.innerHTML = '<div class="muted">هیچ ئەدمینی سنووردارێک زیاد نەکراوە</div>';
     return;
   }
-  res[0].values.forEach(([id,name,uOnly])=>{
+  res[0].values.forEach(([id,name,uOnly,mView])=>{
     const deptCountRes = db.exec(`SELECT COUNT(*) FROM limited_admin_depts WHERE admin_id=${id}`);
     const deptCount = deptCountRes.length ? deptCountRes[0].values[0][0] : 0;
     const div=document.createElement('div');
     div.className='listItem';
     div.innerHTML = `
-      <div class="info"><b>${escapeHtml(name)}</b><span>${uOnly ? '👕 تەنها پۆشاک و پێڵاو (هەموو بەشەکان)' : (deptCount + ' بەش و دەسەڵاتەکانی دیاری کراون')}</span></div>
+      <div class="info"><b>${escapeHtml(name)}</b><span>${mView ? '👔 بەڕێوەبەر (تەنها بینین + کۆی کرێکاران)' : uOnly ? '👕 تەنها پۆشاک و پێڵاو (هەموو بەشەکان)' : (deptCount + ' بەش و دەسەڵاتەکانی دیاری کراون')}</span></div>
       <div class="btns"><button class="btn btn-outline btn-sm" onclick="openEditLimitedAdmin(${id})">✏️</button></div>`;
     wrap.appendChild(div);
   });
@@ -6205,16 +6324,27 @@ function openEditLimitedAdmin(id){
   } else {
     deptsWrap.innerHTML = '<div class="muted">هیچ بەشێک زیاد نەکراوە</div>';
   }
-  const uoRes = id ? db.exec(`SELECT uniform_only FROM limited_admins WHERE id=${id}`) : [];
+  const uoRes = id ? db.exec(`SELECT uniform_only, manager_view FROM limited_admins WHERE id=${id}`) : [];
   const uoOn = !!(uoRes.length && uoRes[0].values.length && uoRes[0].values[0][0]);
+  const mvOn = !!(uoRes.length && uoRes[0].values.length && uoRes[0].values[0][1]);
   document.getElementById('laUniformOnly').checked = uoOn;
-  toggleLaUniformOnly(uoOn);
+  document.getElementById('laManagerView').checked = mvOn;
+  updateLaSections();
   closeModal('limitedAdminsModal');
   openModal('limitedAdminEditModal');
 }
 function toggleLaUniformOnly(on){
+  if(on) document.getElementById('laManagerView').checked = false;
+  updateLaSections();
+}
+function toggleLaManagerView(on){
+  if(on) document.getElementById('laUniformOnly').checked = false;
+  updateLaSections();
+}
+function updateLaSections(){
   const sec = document.getElementById('laDeptsSection');
-  if(sec) sec.style.display = on ? 'none' : '';
+  const hide = document.getElementById('laUniformOnly').checked || document.getElementById('laManagerView').checked;
+  if(sec) sec.style.display = hide ? 'none' : '';
 }
 function toggleLaDeptPerms(deptId, visible){
   const row = document.getElementById(`laDeptPerms_${deptId}`);
@@ -6229,8 +6359,9 @@ function saveLimitedAdmin(){
   if(!name || !pass){ showToast('ناو و وشەی نهێنی پێویستە'); return; }
 
   const uniformOnly = !!document.getElementById('laUniformOnly').checked;
+  const managerView = !!document.getElementById('laManagerView').checked;
   const assignments = [];
-  if(!uniformOnly) document.querySelectorAll('.laDeptView:checked').forEach(chk=>{
+  if(!uniformOnly && !managerView) document.querySelectorAll('.laDeptView:checked').forEach(chk=>{
     const did = parseInt(chk.value);
     const addChk = document.querySelector(`.laDeptAdd[data-dept="${did}"]`);
     const editChk = document.querySelector(`.laDeptEdit[data-dept="${did}"]`);
@@ -6246,14 +6377,14 @@ function saveLimitedAdmin(){
       canUniform: uniformChk && uniformChk.checked ? 1 : 0
     });
   });
-  if(!assignments.length && !uniformOnly){ showToast('تکایە لانیکەم یەک بەش دیاری بکە'); return; }
+  if(!assignments.length && !uniformOnly && !managerView){ showToast('تکایە لانیکەم یەک بەش دیاری بکە'); return; }
 
   let adminId = editingLimitedAdminId;
   if(adminId){
-    db.run(`UPDATE limited_admins SET name=?, password=?, uniform_only=? WHERE id=?`,[name,pass,uniformOnly?1:0,adminId]);
+    db.run(`UPDATE limited_admins SET name=?, password=?, uniform_only=?, manager_view=? WHERE id=?`,[name,pass,uniformOnly?1:0,managerView?1:0,adminId]);
     db.run(`DELETE FROM limited_admin_depts WHERE admin_id=${adminId}`);
   } else {
-    db.run(`INSERT INTO limited_admins (name,password,uniform_only) VALUES (?,?,?)`,[name,pass,uniformOnly?1:0]);
+    db.run(`INSERT INTO limited_admins (name,password,uniform_only,manager_view) VALUES (?,?,?,?)`,[name,pass,uniformOnly?1:0,managerView?1:0]);
     const idRes = db.exec(`SELECT last_insert_rowid()`);
     adminId = idRes[0].values[0][0];
   }
