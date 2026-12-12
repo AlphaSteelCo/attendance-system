@@ -958,6 +958,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <div style="display:flex;gap:8px;align-items:stretch;">
       <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="openAllDepartments()"><span class="liveIcon liveIcon1">🏢</span> هەموو بەشەکان</button>
       <button class="btn" id="uniformReportBtn" title="پۆشاک و پێڵاو" style="display:none;width:52px;padding:0;font-size:22px;background:#fff;color:var(--ink);border:1.5px solid var(--line);" onclick="openUniformReport()">👕</button>
+      <button class="btn" id="managerNotesBtn" title="ئاگاداری بۆ بەڕێوەبەر" style="display:none;position:relative;width:52px;padding:0;font-size:22px;background:#fff;color:var(--ink);border:1.5px solid var(--line);" onclick="openAdminNotes()">👔<span id="adminNotesBadge" style="display:none;position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#e53935;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;padding:0 4px;box-sizing:border-box;"></span></button>
       </div>
     </div>
 
@@ -1190,6 +1191,26 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 </div>
 
 <!-- ===== All Departments Modal (admin) ===== -->
+<div class="overlay" id="adminNotesModal">
+  <div class="modal">
+    <div class="modalHead">
+      <h3>📝 ئاگاداری بۆ بەڕێوەبەر</h3>
+      <button class="closeX" onclick="closeModal('adminNotesModal')">✕</button>
+    </div>
+    <div id="adminNotesList"></div>
+    <div id="adminNoteBox" style="display:none;margin-top:10px;">
+      <textarea id="adminNoteInput" rows="3" placeholder="ئاگاداریەکەت بنووسە..." style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;resize:vertical;"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="addAdminNote()">پاشەکەوتکردن</button>
+        <button class="btn btn-outline" onclick="toggleAdminNoteBox(false)">هەڵوەشاندنەوە</button>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-start;margin-top:12px;">
+      <button class="btn" title="نووسینی ئاگاداری" onclick="toggleAdminNoteBox()" style="width:52px;height:52px;padding:0;font-size:22px;border-radius:50%;background:var(--ink);color:#fff;">✏️</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="allDeptsModal">
   <div class="modal modalFlex">
     <div class="stickyModalTop">
@@ -2713,14 +2734,15 @@ function renderManagerPanel(){
   if(!panel) return;
   const isMgr = !!(currentUser && currentUser.managerView);
   const isAdm = !!(currentUser && currentUser.role==='admin');
-  panel.style.display = (isMgr || isAdm) ? '' : 'none';
-  if(!(isMgr || isAdm) || !db) return;
-  const tt = document.getElementById('managerTotalsTitle'), tb = document.getElementById('managerTotals'), nt = document.getElementById('managerNotesTitle');
-  if(tt) tt.style.display = isMgr ? '' : 'none';
-  if(tb) tb.style.display = isMgr ? '' : 'none';
-  if(nt){ nt.style.marginTop = isMgr ? '16px' : '0'; nt.textContent = isMgr ? '📝 ئاگاداری و نۆتەکان' : '📝 ئاگاداری بۆ بەڕێوەبەر'; }
-  if(isMgr) renderManagerTotals();
-  renderManagerNotes(isMgr);
+  panel.style.display = isMgr ? '' : 'none';
+  if(isAdm && db){
+    updateAdminNotesBadge();
+    const m = document.getElementById('adminNotesModal');
+    if(m && m.classList.contains('show')) renderAdminNotesModal();
+  }
+  if(!isMgr || !db) return;
+  renderManagerTotals();
+  renderManagerNotes(true);
 }
 function renderManagerTotals(){
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase());
@@ -2741,18 +2763,61 @@ function renderManagerTotals(){
       </tbody>
     </table>`;
 }
-function renderManagerNotes(isMgr){
+function managerNotesHtml(isMgr){
   const nr = db.exec(`SELECT id,text,created_at,author FROM manager_notes ORDER BY id DESC`);
-  const list = document.getElementById('managerNotesList');
-  if(!nr.length || !nr[0].values.length){
-    list.innerHTML = '<div class="muted" style="font-size:12.5px;">هیچ ئاگاداریەک نییە</div>';
-    return;
-  }
-  list.innerHTML = nr[0].values.map(([id,text,at,author])=>{
+  if(!nr.length || !nr[0].values.length) return '<div class="muted" style="font-size:12.5px;">هیچ ئاگاداریەک نییە</div>';
+  return nr[0].values.map(([id,text,at,author])=>{
     const who = author==='admin' ? ' • 👑 ئەدمین' : (author==='manager' ? ' • 👔 بەڕێوەبەر' : '');
     const btn = isMgr ? `<button class="mnSeen" onclick="dismissManagerNote(${id})">👁️ بینرا</button>` : `<button class="mnSeen" style="border-color:#e53935;color:#e53935;" onclick="dismissManagerNote(${id})">🗑️ سڕینەوە</button>`;
     return `<div class="managerNote"><div class="mnText"><span class="mnTime">🕒 ${escapeHtml(at||'')}${who}</span>${escapeHtml(text)}</div>${btn}</div>`;
   }).join('');
+}
+function renderManagerNotes(isMgr){
+  const list = document.getElementById('managerNotesList');
+  if(list) list.innerHTML = managerNotesHtml(isMgr);
+}
+function renderAdminNotesModal(){
+  const list = document.getElementById('adminNotesList');
+  if(list) list.innerHTML = managerNotesHtml(false);
+}
+function updateAdminNotesBadge(){
+  const badge = document.getElementById('adminNotesBadge');
+  if(!badge || !db) return;
+  let n = 0;
+  try{ const r = db.exec(`SELECT COUNT(*) FROM manager_notes`); n = r.length ? r[0].values[0][0] : 0; }catch(e){}
+  badge.textContent = n>99 ? '99+' : String(n);
+  badge.style.display = n>0 ? '' : 'none';
+}
+function openAdminNotes(){
+  renderAdminNotesModal();
+  toggleAdminNoteBox(false);
+  openModal('adminNotesModal');
+}
+function toggleAdminNoteBox(force){
+  const box = document.getElementById('adminNoteBox');
+  if(!box) return;
+  const show = (typeof force==='boolean') ? force : box.style.display==='none';
+  box.style.display = show ? '' : 'none';
+  if(show){ const t = document.getElementById('adminNoteInput'); if(t) t.focus(); }
+}
+function insertManagerNote(text, author){
+  const d = new Date();
+  const p = n=>String(n).padStart(2,'0');
+  const at = `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  db.run(`INSERT INTO manager_notes (text,created_at,author) VALUES (?,?,?)`,[text,at,author]);
+  persistLocal();
+  debouncedSync();
+}
+function addAdminNote(){
+  const t = document.getElementById('adminNoteInput');
+  const text = (t.value||'').trim();
+  if(!text){ showToast('تکایە ئاگاداریەکە بنووسە'); return; }
+  insertManagerNote(text,'admin');
+  t.value = '';
+  toggleAdminNoteBox(false);
+  renderManagerPanel();
+  renderAdminNotesModal();
+  showToast('زیادکرا ✓');
 }
 function toggleManagerNoteBox(force){
   const box = document.getElementById('managerNoteBox');
@@ -2765,12 +2830,7 @@ function addManagerNote(){
   const t = document.getElementById('managerNoteInput');
   const text = (t.value||'').trim();
   if(!text){ showToast('تکایە ئاگاداریەکە بنووسە'); return; }
-  const d = new Date();
-  const p = n=>String(n).padStart(2,'0');
-  const at = `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  db.run(`INSERT INTO manager_notes (text,created_at,author) VALUES (?,?,?)`,[text,at,(currentUser && currentUser.managerView)?'manager':'admin']);
-  persistLocal();
-  debouncedSync();
+  insertManagerNote(text,'manager');
   t.value = '';
   toggleManagerNoteBox(false);
   renderManagerPanel();
@@ -3165,6 +3225,8 @@ function finishLogin(){
   document.documentElement.classList.toggle('managerView', !!currentUser.managerView);
   document.getElementById('deptPickerCard').style.display = (isFullAdmin || (isLimitedAdmin && !currentUser.managerView)) ? 'block':'none';
   document.getElementById('allDeptsBtnCard').style.display = (isFullAdmin || isLimitedAdmin) ? 'block':'none';
+  const mgrNotesBtn = document.getElementById('managerNotesBtn');
+  if(mgrNotesBtn) mgrNotesBtn.style.display = isFullAdmin ? '' : 'none';
   const uniRepBtn = document.getElementById('uniformReportBtn');
   if(uniRepBtn) uniRepBtn.style.display = hasUniformPerm(null) ? '' : 'none';
 
