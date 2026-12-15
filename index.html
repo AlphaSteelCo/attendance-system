@@ -758,6 +758,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .empAbsTbl th,.empAbsTbl td{border:1px solid #888;padding:6px 7px;text-align:center;}
   .empAbsTbl th{background:#eee;position:sticky;top:0;z-index:1;}
   .empAbsTbl td.eaNote{text-align:right;font-size:11.5px;}
+  .empAbsTbl .eaEditBtn{border:none;background:transparent;cursor:pointer;font-size:13px;padding:0 3px;}
   .empAbsTbl .ea-late{color:#a25f08;font-weight:700;}
   .empAbsTbl .ea-absent{color:#b30000;font-weight:700;}
   .empAbsTbl tr.ea-fri td{background:#e6f4ea;}
@@ -5914,11 +5915,11 @@ function getEmpAbsenceData(eid){
   const empDept = info.length && info[0].values.length ? (info[0].values[0][2]||'') : '';
   const name = info.length && info[0].values.length ? info[0].values[0][0] : '';
   const code = info.length && info[0].values.length ? (info[0].values[0][1]||'') : '';
-  const res = db.exec(`SELECT ea.year,ea.month,ea.day,COALESCE(d.name,'-'),ea.note,ea.status,ea.start_time,ea.end_time FROM employee_attendance ea LEFT JOIN departments d ON d.id=COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) WHERE ea.employee_id=${eid} AND ea.status IN ('absent','late') ORDER BY ea.year,ea.month,ea.day`);
-  const rows = res.length ? res[0].values.map(([y,m,d,deptName,note,status,st,en])=>{
+  const res = db.exec(`SELECT ea.year,ea.month,ea.day,COALESCE(d.name,'-'),ea.note,ea.status,ea.start_time,ea.end_time,COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) FROM employee_attendance ea LEFT JOIN departments d ON d.id=COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) WHERE ea.employee_id=${eid} AND ea.status IN ('absent','late') ORDER BY ea.year,ea.month,ea.day`);
+  const rows = res.length ? res[0].values.map(([y,m,d,deptName,note,status,st,en,rowDeptId])=>{
     const wd = KU_WEEKDAYS_FULL[new Date(y,m-1,d).getDay()];
     const parts = []; if(st) parts.push(st); if(en) parts.push(en);
-    return {y,m,d,deptName,note:note||'',wd,status,timeStr:parts.join(' — '),isFri:new Date(y,m-1,d).getDay()===5};
+    return {y,m,d,deptName,deptId:rowDeptId,note:note||'',wd,status,timeStr:parts.join(' — '),isFri:new Date(y,m-1,d).getDay()===5};
   }) : [];
   return {name,code,dept:empDept,rows};
 }
@@ -5969,6 +5970,51 @@ function getFilteredEmpAbs(){
   const [y,m] = v.split('-').map(Number);
   return base.filter(r=>r.y===y && r.m===m);
 }
+// دەستکاری تێبینی لە پەنجەرەی «ڕۆژانی نەهاتوو و درەنگ» (هەمان تێبینی ڕۆژانە، هەمان دەسەڵات)
+function canEditEmpAbsNote(r){
+  if(!currentUser || !r) return false;
+  const did = r.deptId;
+  if(!did || !hasPerm('daily', did)) return false;
+  if(currentUser.role==='admin') return true;
+  return isDayInDeptWindow(did, new Date(r.y, r.m-1, r.d));
+}
+function findEmpAbsRow(y,m,d){
+  return empAbsData.rows.find(r=>r.y==y && r.m==m && r.d==d);
+}
+function empAbsNoteCellHtml(r){
+  const txt = r.note ? `<span>${escapeHtml(r.note)}</span>` : '<span class="muted">—</span>';
+  const btn = canEditEmpAbsNote(r) ? ` <button class="eaEditBtn" title="${r.note?'دەستکاری تێبینی':'زیادکردنی تێبینی'}" onclick="startEditEmpAbsNote(${r.y},${r.m},${r.d})">${r.note?'✏️':'➕'}</button>` : '';
+  return txt + btn;
+}
+function startEditEmpAbsNote(y,m,d){
+  const r = findEmpAbsRow(y,m,d);
+  if(!r || !canEditEmpAbsNote(r)){ showToast('🔒 ناتوانیت ئەم ڕۆژە دەستکاری بکەیت'); return; }
+  const cell = document.getElementById(`eaNote_${y}_${m}_${d}`);
+  if(!cell) return;
+  cell.innerHTML = `<textarea id="eaNoteInput_${y}_${m}_${d}" rows="2" style="width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:8px;padding:6px;font:inherit;font-size:12px;resize:vertical;">${escapeHtml(r.note)}</textarea><div style="display:flex;gap:6px;margin-top:5px;justify-content:flex-start;"><button class="btn btn-sm" style="background:var(--ink);color:#fff;" onclick="saveEmpAbsNote(${y},${m},${d})">پاشەکەوت</button><button class="btn btn-outline btn-sm" onclick="cancelEditEmpAbsNote(${y},${m},${d})">هەڵوەشاندنەوە</button></div>`;
+  const t = document.getElementById(`eaNoteInput_${y}_${m}_${d}`);
+  if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+}
+function cancelEditEmpAbsNote(y,m,d){
+  const r = findEmpAbsRow(y,m,d);
+  const cell = document.getElementById(`eaNote_${y}_${m}_${d}`);
+  if(r && cell) cell.innerHTML = empAbsNoteCellHtml(r);
+}
+function saveEmpAbsNote(y,m,d){
+  const r = findEmpAbsRow(y,m,d);
+  if(!r || !canEditEmpAbsNote(r)){ showToast('🔒 ناتوانیت ئەم ڕۆژە دەستکاری بکەیت'); return; }
+  const t = document.getElementById(`eaNoteInput_${y}_${m}_${d}`);
+  const val = t ? t.value.trim() : '';
+  db.run(`UPDATE employee_attendance SET note=? WHERE employee_id=? AND year=? AND month=? AND day=?`,[val||null, editingEmpId, y, m, d]);
+  persistLocal();
+  bumpDeptChange(r.deptId, 'Upd', 'تێبینی ڕۆژانە', `ڕۆژی ${d}/${m}/${y}`);
+  r.note = val;
+  const cell = document.getElementById(`eaNote_${y}_${m}_${d}`);
+  if(cell) cell.innerHTML = empAbsNoteCellHtml(r);
+  try{ renderCalendar(); }catch(e){}
+  showToast('پاشەکەوت کرا ✓');
+  debouncedSync();
+}
 function groupEmpAbsByMonth(rows){
   const groups=[]; const idx=new Map();
   rows.forEach(r=>{ const k=r.y+'-'+r.m; if(!idx.has(k)){ idx.set(k,groups.length); groups.push({y:r.y,m:r.m,rows:[]}); } groups[idx.get(k)].rows.push(r); });
@@ -5991,7 +6037,7 @@ function renderEmpAbsences(){
   }
   if(pb) pb.style.display = '';
   const html = groupEmpAbsByMonth(rows).map(g=>{
-    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote">${escapeHtml(r.note)}</td></tr>`).join('');
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote" id="eaNote_${r.y}_${r.m}_${r.d}">${empAbsNoteCellHtml(r)}</td></tr>`).join('');
     return `<div class="eaMonthTitle">${KURDISH_MONTHS[g.m-1]} ${g.y} <span class="dupBadge">${g.rows.length}</span></div><div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
   }).join('');
   list.innerHTML = html;
