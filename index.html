@@ -772,7 +772,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .dupTitle{font-size:13px;font-weight:800;margin:10px 0 6px;}
   .resignView .tabsRow, .resignView #calendarCard, .resignView #shiftsCard, .resignView #monthlyView, .resignView #dailyReminderBanner{display:none !important;}
   .uniformOnly .tabsRow, .uniformOnly #calendarCard, .uniformOnly #shiftsCard, .uniformOnly #monthlyView, .uniformOnly #dailyReminderBanner, .uniformOnly #empAbsLinkBtn, .uniformOnly #empHistoryLinkBtn{display:none !important;}
-  .managerView .tabsRow, .managerView #calendarCard, .managerView #shiftsCard, .managerView #monthlyView, .managerView #dailyView, .managerView #deptPickerCard, .managerView #dailyReminderBanner, .managerView #uniformReportBtn{display:none !important;}
+  .managerView .tabsRow, .managerView #monthlyView, .managerView #deptPickerCard, .managerView #dailyReminderBanner, .managerView #uniformReportBtn{display:none !important;}
+  .managerView:not(.managerDept) #calendarCard, .managerView:not(.managerDept) #shiftsCard, .managerView:not(.managerDept) #dailyView{display:none !important;}
+  .managerView.managerDept #managerPanel{display:none !important;}
+  #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .managerView.managerDept #managerBackBar{display:flex;}
   .managerNote{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#fff8e1;border:1.5px solid #f0d98a;border-radius:12px;padding:10px 12px;margin-bottom:8px;}
   .managerNote .mnText{flex:1;font-size:14px;white-space:pre-wrap;word-break:break-word;}
   .managerNote .mnTime{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:4px;}
@@ -980,6 +984,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
         <button class="btn" id="managerPenBtn" title="نووسینی ئاگاداری" onclick="toggleManagerNoteBox()" style="width:52px;height:52px;padding:0;font-size:22px;border-radius:50%;background:var(--ink);color:#fff;">✏️</button>
       </div>
     </div>
+
+    <div id="managerBackBar"><button class="btn btn-outline btn-sm" onclick="exitManagerDept()">← گەڕانەوە</button><b id="managerBackDept" style="font-size:14px;"></b></div>
 
     <!-- Admin: department picker + manage button -->
     <div class="card" id="deptPickerCard" style="display:none;">
@@ -3229,6 +3235,7 @@ function finishLogin(){
   document.getElementById('settingsBtn').style.display = isFullAdmin ? 'flex':'none';
   document.documentElement.classList.toggle('uniformOnly', !!currentUser.uniformOnly);
   document.documentElement.classList.toggle('managerView', !!currentUser.managerView);
+  document.documentElement.classList.remove('managerDept');
   document.getElementById('deptPickerCard').style.display = (isFullAdmin || (isLimitedAdmin && !currentUser.managerView)) ? 'block':'none';
   document.getElementById('allDeptsBtnCard').style.display = (isFullAdmin || isLimitedAdmin) ? 'block':'none';
   const mgrNotesBtn = document.getElementById('managerNotesBtn');
@@ -3448,7 +3455,7 @@ function onDeptChange(){
    دیمەنی سەرەکی: ڕۆژانە <-> ڕاپۆرتی مانگانە
    ====================================================================== */
 function setMainTab(tab){
-  if(currentUser && currentUser.uniformOnly) tab = 'daily';
+  if(currentUser && (currentUser.uniformOnly || currentUser.managerView)) tab = 'daily';
   const isDaily = tab==='daily';
   document.getElementById('dailyView').style.display = isDaily ? 'block':'none';
   document.getElementById('monthlyView').style.display = isDaily ? 'none':'block';
@@ -4783,7 +4790,7 @@ function renderAllDepartments(){
       const div=document.createElement('div');
       div.className='listItem' + (isDeptStale(id) ? ' deptStale' : '');
       div.style.cursor='pointer';
-      const showDaily = !(currentUser && (currentUser.uniformOnly || currentUser.managerView)) && !isClearMonthDept(id);
+      const showDaily = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
       const dailyBtn = showDaily ? `<button class="btn btn-outline btn-sm deptGoBtn" title="ڕۆژانە" onclick="event.stopPropagation();goToDeptPage('daily',${id})">📅</button>` : '';
       div.innerHTML=`
         <div class="info"><b>${escapeHtml(name)}${deptChangeBadgeHtml(id)}</b><span>${empCount} کارمەند</span>${deptStalenessHtml(id)}</div>
@@ -4805,6 +4812,15 @@ function goToDeptPage(tab, explicitId){
   closeModal('allDeptsModal');
   selectDeptOption(id);
   setMainTab(tab);
+  if(currentUser && currentUser.managerView){
+    document.documentElement.classList.add('managerDept');
+    const nm = document.getElementById('managerBackDept');
+    if(nm){ const r = db.exec(`SELECT name FROM departments WHERE id=${id}`); nm.textContent = r.length && r[0].values.length ? r[0].values[0][0] : ''; }
+  }
+  try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
+}
+function exitManagerDept(){
+  document.documentElement.classList.remove('managerDept');
   try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
 }
 function openDeptDetail(id){
@@ -4815,7 +4831,7 @@ function openDeptDetail(id){
   }
   deptDetailId = id;
   clearDeptChange(id);
-  const showGo = !(currentUser && (currentUser.uniformOnly || currentUser.managerView)) && !isClearMonthDept(id);
+  const showGo = !(currentUser && currentUser.uniformOnly) && !isClearMonthDept(id);
   ['deptDetailDailyBtn'].forEach(bid=>{ const b=document.getElementById(bid); if(b) b.style.display = showGo ? '' : 'none'; });
   const res = db.exec(`SELECT name FROM departments WHERE id=${id}`);
   const deptName = res.length && res[0].values.length ? res[0].values[0][0] : '';
