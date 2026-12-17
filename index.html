@@ -773,7 +773,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .resignView .tabsRow, .resignView #calendarCard, .resignView #shiftsCard, .resignView #monthlyView, .resignView #dailyReminderBanner{display:none !important;}
   .uniformOnly .tabsRow, .uniformOnly #calendarCard, .uniformOnly #shiftsCard, .uniformOnly #monthlyView, .uniformOnly #dailyReminderBanner, .uniformOnly #empAbsLinkBtn, .uniformOnly #empHistoryLinkBtn{display:none !important;}
   .managerView .tabsRow, .managerView #monthlyView, .managerView #deptPickerCard, .managerView #dailyReminderBanner, .managerView #uniformReportBtn{display:none !important;}
-  .managerView:not(.managerDept) #calendarCard, .managerView:not(.managerDept) #shiftsCard, .managerView:not(.managerDept) #dailyView{display:none !important;}
+  .managerView:not(.managerDept) #scaleLinksRow, .managerView:not(.managerDept) #calendarCard, .managerView:not(.managerDept) #shiftsCard, .managerView:not(.managerDept) #dailyView{display:none !important;}
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
@@ -1001,6 +1001,12 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       </div>
     </div>
 
+    <!-- قەپان: فرۆشتن و سکراب -->
+    <div id="scaleLinksRow" style="display:none;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('sale')">🚚 فرۆشتن</button>
+      <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('scrap')">♻️ سکراب</button>
+    </div>
+
     <!-- Main view switcher -->
     <div class="tabsRow">
       <button class="active" id="mainTabBtn_daily" onclick="setMainTab('daily')"><span class="liveIcon liveIcon2">📅</span> ڕۆژانە</button>
@@ -1198,6 +1204,30 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 </div>
 
 <!-- ===== All Departments Modal (admin) ===== -->
+<div class="overlay" id="scaleModal">
+  <div class="modal" style="max-width:640px;">
+    <div class="modalHead">
+      <h3 id="scaleTitle"></h3>
+      <button class="closeX" onclick="closeModal('scaleModal')">✕</button>
+    </div>
+    <div id="scaleFormWrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <input type="date" id="scaleDate" class="input" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
+      <input type="number" id="scaleTons" step="0.001" min="0" inputmode="decimal" placeholder="تەن" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
+      <input type="text" id="scaleCustomer" list="scaleCustomerList" placeholder="ناوی کڕیار" style="grid-column:1 / -1;font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
+      <datalist id="scaleCustomerList"></datalist>
+      <button class="btn" id="scaleSaveBtn" style="background:var(--ink);color:#fff;" onclick="saveScaleRecord()">➕ زیادکردن</button>
+      <button class="btn btn-outline" id="scaleCancelBtn" style="display:none;" onclick="cancelScaleEdit()">هەڵوەشاندنەوە</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
+      <b style="font-size:13px;">📅 بینینی لیستی ڕۆژ:</b>
+      <input type="date" id="scaleViewDate" onchange="renderScale()" style="font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;">
+      <button class="btn btn-outline btn-sm" onclick="scaleGoToday()">ئەمڕۆ</button>
+    </div>
+    <div id="scaleTotals" style="display:flex;gap:8px;margin-bottom:10px;"></div>
+    <div style="overflow-x:auto;"><table class="dsTable" id="scaleTable"></table></div>
+  </div>
+</div>
+
 <div class="overlay" id="adminNotesModal">
   <div class="modal">
     <div class="modalHead">
@@ -2009,6 +2039,7 @@ function ensureSchema(){
   if(!laColNames.includes('manager_view')){
     db.run(`ALTER TABLE limited_admins ADD COLUMN manager_view INTEGER DEFAULT 0`);
   }
+  db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
   const mnInfo = db.exec(`PRAGMA table_info(manager_notes)`);
   if(!(mnInfo.length && mnInfo[0].values.some(v=>v[1]==='author'))){
@@ -2738,6 +2769,117 @@ function waReminderBtnHtml(deptId){
   return `<button class="waRemindBtn" onclick="event.stopPropagation();sendDeptReminderWhatsApp(${deptId})">📤 ناردنی بیرخستنەوە بە واتساپ</button>`;
 }
 
+// ===== قەپان: فرۆشتن و سکراب =====
+let scaleKind = 'sale', scaleEditId = null;
+function isScaleDept(id){
+  if(!id || !db) return false;
+  const r = db.exec(`SELECT name FROM departments WHERE id=${id}`);
+  const n = r.length && r[0].values.length ? String(r[0].values[0][0]||'').trim().toLowerCase() : '';
+  return n.includes('قەپان') || n.includes('قەبان') || n.includes('qapan') || n.includes('weighbridge') || n==='scale';
+}
+function updateScaleLinks(){
+  const row = document.getElementById('scaleLinksRow');
+  if(!row) return;
+  row.style.display = (currentDeptId && isScaleDept(currentDeptId)) ? 'flex' : 'none';
+}
+function scaleQuery(sql,args){
+  const st = db.prepare(sql);
+  const out = [];
+  try{ st.bind(args||[]); while(st.step()) out.push(st.get()); }finally{ st.free(); }
+  return out;
+}
+function scaleTodayStr(){
+  const d = new Date(), p = n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function fmtTons(n){ return String(Math.round((Number(n)||0)*1000)/1000); }
+function canEditScale(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
+function openScaleModal(kind){
+  scaleKind = kind;
+  scaleEditId = null;
+  document.getElementById('scaleTitle').textContent = kind==='sale' ? '🚚 فرۆشتن' : '♻️ سکراب';
+  document.getElementById('scaleDate').value = scaleTodayStr();
+  document.getElementById('scaleViewDate').value = scaleTodayStr();
+  document.getElementById('scaleTons').value = '';
+  document.getElementById('scaleCustomer').value = '';
+  document.getElementById('scaleFormWrap').style.display = canEditScale() ? 'grid' : 'none';
+  cancelScaleEdit();
+  renderScale();
+  openModal('scaleModal');
+}
+function scaleGoToday(){ document.getElementById('scaleViewDate').value = scaleTodayStr(); renderScale(); }
+function renderScale(){
+  if(!db) return;
+  const viewDate = document.getElementById('scaleViewDate').value || scaleTodayStr();
+  const ym = viewDate.slice(0,7);
+  const q = scaleQuery;
+  const rows = q(`SELECT id,rec_date,tons,customer FROM scale_records WHERE kind=? AND rec_date=? ORDER BY id`,[scaleKind,viewDate]);
+  const dayTotal = q(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND rec_date=?`,[scaleKind,viewDate])[0][0];
+  const monthTotal = q(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND substr(rec_date,1,7)=?`,[scaleKind,ym])[0][0];
+  const isToday = viewDate===scaleTodayStr();
+  const mName = KURDISH_MONTHS[parseInt(ym.slice(5,7),10)-1] || '';
+  document.getElementById('scaleTotals').innerHTML =
+    `<div style="flex:1;background:#e8f5e9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">${isToday ? 'کۆی تەنی ئەمڕۆ' : 'کۆی تەنی '+escapeHtml(viewDate)}</div><b style="font-size:18px;">${fmtTons(dayTotal)}</b></div>`+
+    `<div style="flex:1;background:#e3f2fd;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">کۆی تەنی مانگی ${escapeHtml(mName)}</div><b style="font-size:18px;">${fmtTons(monthTotal)}</b></div>`;
+  const edit = canEditScale();
+  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : ''}</tr>`).join('');
+  document.getElementById('scaleTable').innerHTML =
+    `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th><th>ناوی کڕیار</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>`;
+  const names = q(`SELECT DISTINCT customer FROM scale_records WHERE kind=? AND customer IS NOT NULL AND customer<>'' ORDER BY customer`,[scaleKind]);
+  document.getElementById('scaleCustomerList').innerHTML = names.map(([n])=>`<option value="${escapeHtml(n)}"></option>`).join('');
+}
+function saveScaleRecord(){
+  if(!canEditScale()){ showToast('🔒 دەسەڵاتت نییە'); return; }
+  const date = document.getElementById('scaleDate').value;
+  const tons = parseFloat(document.getElementById('scaleTons').value);
+  const cust = document.getElementById('scaleCustomer').value.trim();
+  if(!date){ showToast('بەروار هەڵبژێرە'); return; }
+  if(!(tons>=0) || isNaN(tons)){ showToast('تەن بنووسە'); return; }
+  if(!cust){ showToast('ناوی کڕیار بنووسە'); return; }
+  const label = scaleKind==='sale' ? 'فرۆشتن' : 'سکراب';
+  if(scaleEditId){
+    db.run(`UPDATE scale_records SET rec_date=?, tons=?, customer=? WHERE id=?`,[date,tons,cust,scaleEditId]);
+    bumpDeptChange(currentDeptId,'Edit',label,`${fmtTons(tons)} تەن - ${cust}`);
+  }else{
+    db.run(`INSERT INTO scale_records (kind,rec_date,tons,customer,created_at) VALUES (?,?,?,?,?)`,[scaleKind,date,tons,cust,new Date().toISOString()]);
+    bumpDeptChange(currentDeptId,'New',label,`${fmtTons(tons)} تەن - ${cust}`);
+  }
+  persistLocal();
+  debouncedSync();
+  cancelScaleEdit();
+  document.getElementById('scaleTons').value = '';
+  document.getElementById('scaleCustomer').value = '';
+  document.getElementById('scaleViewDate').value = date;
+  renderScale();
+  showToast('پاشەکەوت کرا ✓');
+}
+function editScaleRecord(id){
+  const r = scaleQuery(`SELECT rec_date,tons,customer FROM scale_records WHERE id=?`,[id]);
+  if(!r.length) return;
+  const [d,t,c] = r[0];
+  scaleEditId = id;
+  document.getElementById('scaleDate').value = d;
+  document.getElementById('scaleTons').value = t;
+  document.getElementById('scaleCustomer').value = c||'';
+  document.getElementById('scaleSaveBtn').textContent = '💾 پاشەکەوتکردنی دەستکاری';
+  document.getElementById('scaleCancelBtn').style.display = '';
+}
+function cancelScaleEdit(){
+  scaleEditId = null;
+  const b = document.getElementById('scaleSaveBtn'); if(b) b.textContent = '➕ زیادکردن';
+  const c = document.getElementById('scaleCancelBtn'); if(c) c.style.display = 'none';
+}
+function deleteScaleRecord(id){
+  if(!canEditScale()) return;
+  if(!confirm('دڵنیایت لە سڕینەوەی ئەم تۆمارە؟')) return;
+  db.run(`DELETE FROM scale_records WHERE id=?`,[id]);
+  bumpDeptChange(currentDeptId,'Del', scaleKind==='sale'?'فرۆشتن':'سکراب','');
+  persistLocal();
+  debouncedSync();
+  cancelScaleEdit();
+  renderScale();
+}
+
 // ===== پانێلی بەڕێوەبەر =====
 function renderManagerPanel(){
   const panel = document.getElementById('managerPanel');
@@ -3440,6 +3582,7 @@ function applyResignationDeptTabRule(){
   }
 }
 function onDeptChange(){
+  try{ updateScaleLinks(); }catch(e){}
   const shiftFilterSel = document.getElementById('employeesShiftFilter');
   if(shiftFilterSel) shiftFilterSel.value = 'all';
   applyResignationDeptTabRule();
