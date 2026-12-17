@@ -969,7 +969,12 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 
     <!-- بەڕێوەبەر: کۆی کرێکاران + نۆتی ئاگاداری -->
     <div class="card" id="managerPanel" style="display:none;">
-      <div class="sectionTitle" id="managerTotalsTitle" style="margin-top:0;">👷 کۆی گشتی کرێکاران</div>
+      <div class="sectionTitle" style="margin-top:0;">⚖️ قەپان</div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('sale')">🚚 فرۆشتن</button>
+        <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('scrap')">♻️ سکراب</button>
+      </div>
+      <div class="sectionTitle" id="managerTotalsTitle">👷 کۆی گشتی کرێکاران</div>
       <div id="managerTotals"></div>
       <div class="sectionTitle" id="managerNotesTitle" style="margin-top:16px;">📝 ئاگاداری و نۆتەکان</div>
       <div id="managerNotesList"></div>
