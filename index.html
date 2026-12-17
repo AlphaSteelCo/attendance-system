@@ -2794,11 +2794,17 @@ function scaleTodayStr(){
 }
 function fmtTons(n){ return String(Math.round((Number(n)||0)*1000)/1000); }
 function canEditScale(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
+function isScaleSuperAdmin(){ return !!(currentUser && currentUser.role==='admin'); }
+// سوپەر ئەدمین: هەموو ڕیکۆردەکان | ئەوانی تر: تەنها ڕیکۆردی ئەمڕۆ
+function canEditScaleRecord(recDate){ return canEditScale() && (isScaleSuperAdmin() || recDate===scaleTodayStr()); }
+function scalePartyLabel(){ return scaleKind==='scrap' ? 'ناوی فرۆشیار' : 'ناوی کڕیار'; }
 function openScaleModal(kind){
   scaleKind = kind;
   scaleEditId = null;
   document.getElementById('scaleTitle').textContent = kind==='sale' ? '🚚 فرۆشتن' : '♻️ سکراب';
   document.getElementById('scaleDate').value = scaleTodayStr();
+  document.getElementById('scaleDate').disabled = !isScaleSuperAdmin();
+  document.getElementById('scaleCustomer').placeholder = scalePartyLabel();
   document.getElementById('scaleViewDate').value = scaleTodayStr();
   document.getElementById('scaleTons').value = '';
   document.getElementById('scaleCustomer').value = '';
@@ -2822,9 +2828,9 @@ function renderScale(){
     `<div style="flex:1;background:#e8f5e9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">${isToday ? 'کۆی تەنی ئەمڕۆ' : 'کۆی تەنی '+escapeHtml(viewDate)}</div><b style="font-size:18px;">${fmtTons(dayTotal)}</b></div>`+
     `<div style="flex:1;background:#e3f2fd;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">کۆی تەنی مانگی ${escapeHtml(mName)}</div><b style="font-size:18px;">${fmtTons(monthTotal)}</b></div>`;
   const edit = canEditScale();
-  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : ''}</tr>`).join('');
+  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? (canEditScaleRecord(d) ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : '<td class="muted">🔒</td>') : ''}</tr>`).join('');
   document.getElementById('scaleTable').innerHTML =
-    `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th><th>ناوی کڕیار</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>`;
+    `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th><th>${scalePartyLabel()}</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>`;
   const names = q(`SELECT DISTINCT customer FROM scale_records WHERE kind=? AND customer IS NOT NULL AND customer<>'' ORDER BY customer`,[scaleKind]);
   document.getElementById('scaleCustomerList').innerHTML = names.map(([n])=>`<option value="${escapeHtml(n)}"></option>`).join('');
 }
@@ -2835,7 +2841,14 @@ function saveScaleRecord(){
   const cust = document.getElementById('scaleCustomer').value.trim();
   if(!date){ showToast('بەروار هەڵبژێرە'); return; }
   if(!(tons>=0) || isNaN(tons)){ showToast('تەن بنووسە'); return; }
-  if(!cust){ showToast('ناوی کڕیار بنووسە'); return; }
+  if(!cust){ showToast(scaleKind==='scrap' ? 'ناوی فرۆشیار بنووسە' : 'ناوی کڕیار بنووسە'); return; }
+  if(!isScaleSuperAdmin()){
+    if(date!==scaleTodayStr()){ showToast('🔒 تەنها دەتوانیت ڕیکۆردی ئەمڕۆ تۆمار بکەیت'); return; }
+    if(scaleEditId){
+      const old = scaleQuery(`SELECT rec_date FROM scale_records WHERE id=?`,[scaleEditId]);
+      if(!old.length || old[0][0]!==scaleTodayStr()){ showToast('🔒 ڕیکۆردی پێشوو تەنها سوپەر ئەدمین دەستکاری دەکات'); return; }
+    }
+  }
   const label = scaleKind==='sale' ? 'فرۆشتن' : 'سکراب';
   if(scaleEditId){
     db.run(`UPDATE scale_records SET rec_date=?, tons=?, customer=? WHERE id=?`,[date,tons,cust,scaleEditId]);
@@ -2857,6 +2870,7 @@ function editScaleRecord(id){
   const r = scaleQuery(`SELECT rec_date,tons,customer FROM scale_records WHERE id=?`,[id]);
   if(!r.length) return;
   const [d,t,c] = r[0];
+  if(!canEditScaleRecord(d)){ showToast('🔒 ڕیکۆردی پێشوو تەنها سوپەر ئەدمین دەستکاری دەکات'); return; }
   scaleEditId = id;
   document.getElementById('scaleDate').value = d;
   document.getElementById('scaleTons').value = t;
@@ -2871,6 +2885,9 @@ function cancelScaleEdit(){
 }
 function deleteScaleRecord(id){
   if(!canEditScale()) return;
+  const old = scaleQuery(`SELECT rec_date FROM scale_records WHERE id=?`,[id]);
+  if(!old.length) return;
+  if(!canEditScaleRecord(old[0][0])){ showToast('🔒 ڕیکۆردی پێشوو تەنها سوپەر ئەدمین دەتوانێت بیسڕێتەوە'); return; }
   if(!confirm('دڵنیایت لە سڕینەوەی ئەم تۆمارە؟')) return;
   db.run(`DELETE FROM scale_records WHERE id=?`,[id]);
   bumpDeptChange(currentDeptId,'Del', scaleKind==='sale'?'فرۆشتن':'سکراب','');
