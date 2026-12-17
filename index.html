@@ -2779,8 +2779,11 @@ let scaleKind = 'sale', scaleEditId = null;
 function isScaleDept(id){
   if(!id || !db) return false;
   const r = db.exec(`SELECT name FROM departments WHERE id=${id}`);
-  const n = r.length && r[0].values.length ? String(r[0].values[0][0]||'').trim().toLowerCase() : '';
-  return n.includes('قەپان') || n.includes('قەبان') || n.includes('qapan') || n.includes('weighbridge') || n==='scale';
+  const raw = r.length && r[0].values.length ? String(r[0].values[0][0]||'') : '';
+  // ڕێکخستنی نووسین: لابردنی ZWNJ و یەکخستنی پیتە هاوشێوەکان (ە/ه، ی/ي، ک/ك، پ/ب)
+  const n = raw.replace(/[\u200c\u200d\u200e\u200f\s]/g,'').replace(/ە/g,'ه').replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+  return n.includes('قهپان') || n.includes('قهبان') || n.includes('قپان') || n.includes('قبان') || n.includes('قەپان') ||
+         n.includes('qapan') || n.includes('qabban') || n.includes('weigh') || n.includes('scale') || n.includes('ترازو');
 }
 function updateScaleLinks(){
   const row = document.getElementById('scaleLinksRow');
@@ -3429,6 +3432,7 @@ function finishLogin(){
   updateDailyReminderNotifyBtn();
   checkDailyReminder();
   renderManagerPanel();
+  updateScaleLinks();
 }
 
 // دەسەڵاتی ئەدمینی سنووردار: 'add' | 'edit' | 'delete' — دەسەڵات بۆ هەر بەشێک جیاوازە
