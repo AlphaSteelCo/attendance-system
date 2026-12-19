@@ -777,6 +777,14 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
+  .mgrAlert{background:#fdecea;border:1.5px solid #f5a6a0;color:#a1190f;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13px;font-weight:700;}
+  .mgrAlert.info{background:#fff8e1;border-color:#f0d98a;color:#7a5a00;}
+  .mgrScaleCard{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:#fff;text-align:center;cursor:pointer;font:inherit;}
+  .mgrScaleCard b{display:block;font-size:13px;margin-bottom:4px;}
+  .mgrScaleCard span{display:block;font-size:12px;color:var(--muted);}
+  .mgrScaleCard strong{font-size:20px;display:block;}
+  .mgrTodayTbl tr.mgrRow{cursor:pointer;}
+  .mgrTodayTbl td:first-child{text-align:right;font-weight:700;}
   .managerNote{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#fff8e1;border:1.5px solid #f0d98a;border-radius:12px;padding:10px 12px;margin-bottom:8px;}
   .managerNote .mnText{flex:1;font-size:14px;white-space:pre-wrap;word-break:break-word;}
   .managerNote .mnTime{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:4px;}
@@ -969,12 +977,12 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 
     <!-- بەڕێوەبەر: کۆی کرێکاران + نۆتی ئاگاداری -->
     <div class="card" id="managerPanel" style="display:none;">
-      <div class="sectionTitle" style="margin-top:0;">⚖️ قەپان</div>
-      <div style="display:flex;gap:8px;margin-bottom:16px;">
-        <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('sale')">🚚 فرۆشتن</button>
-        <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('scrap')">♻️ سکراب</button>
-      </div>
-      <div class="sectionTitle" id="managerTotalsTitle">👷 کۆی گشتی کرێکاران</div>
+      <div id="managerAlerts"></div>
+      <div class="sectionTitle" style="margin-top:0;" id="managerTodayTitle">📅 ئەمڕۆ</div>
+      <div id="managerToday" style="overflow-x:auto;"></div>
+      <div class="sectionTitle" style="margin-top:16px;">⚖️ قەپان</div>
+      <div id="managerScaleCards" style="display:flex;gap:8px;margin-bottom:6px;"></div>
+      <div class="sectionTitle" id="managerTotalsTitle" style="margin-top:16px;">👷 کۆی گشتی کرێکاران</div>
       <div id="managerTotals"></div>
       <div class="sectionTitle" id="managerNotesTitle" style="margin-top:16px;">📝 ئاگاداری و نۆتەکان</div>
       <div id="managerNotesList"></div>
@@ -2918,8 +2926,63 @@ function renderManagerPanel(){
     if(m && m.classList.contains('show')) renderAdminNotesModal();
   }
   if(!isMgr || !db) return;
+  renderManagerToday();
+  renderManagerAlerts();
+  renderManagerScaleCards();
   renderManagerTotals();
   renderManagerNotes(true);
+}
+function renderManagerToday(){
+  const box = document.getElementById('managerToday');
+  if(!box || !db) return;
+  const rd = attendanceReportDay();
+  const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase()).concat(typeof CLEAR_MONTH_DEPT_NAMES!=='undefined' ? CLEAR_MONTH_DEPT_NAMES : []);
+  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
+  const depts = new Map();
+  if(res.length) res[0].values.forEach(([did,dname,st,cnt])=>{
+    const n = String(dname||'').trim().toLowerCase();
+    if(resign.includes(n)) return;
+    if(!depts.has(did)) depts.set(did,{id:did,name:dname,present:0,late:0,absent:0,none:0});
+    const o = depts.get(did);
+    const key = st==='absent' ? 'absent' : (st==='late' ? 'late' : (st==='none' ? 'none' : 'present'));
+    o[key] += cnt;
+  });
+  const list = [...depts.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  managerTodayInfo = {unrecorded:[], partial:[]};
+  let tp=0,tl=0,ta=0,tn=0;
+  const rows = list.map(o=>{
+    const total = o.present+o.late+o.absent+o.none;
+    tp+=o.present; tl+=o.late; ta+=o.absent; tn+=o.none;
+    let st = '✅';
+    if(o.none===total){ st='⏳'; managerTodayInfo.unrecorded.push(o.name); }
+    else if(o.none>0){ st='⚠️'; managerTodayInfo.partial.push(`${o.name} (${o.none})`); }
+    return `<tr class="mgrRow" onclick="goToDeptPage('daily',${o.id})"><td>${escapeHtml(o.name)}</td><td>${o.present}</td><td>${o.late}</td><td>${o.absent}</td><td>${st}</td></tr>`;
+  }).join('');
+  document.getElementById('managerTodayTitle').innerHTML = `📅 ئەمڕۆ <span class="muted" style="font-size:12px;font-weight:400;">${uniFmt(rd.int)}</span>`;
+  box.innerHTML = `<table class="dsTable mgrTodayTbl"><thead><tr><th>بەش</th><th>✅ ئامادە</th><th>🕒 درەنگ</th><th>❌ نەهاتوو</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">هیچ بەشێک نییە</td></tr>'}<tr class="dsT"><td>کۆ</td><td>${tp}</td><td>${tl}</td><td>${ta}</td><td>${tn?('⏳ '+tn):''}</td></tr></tbody></table><div class="muted" style="font-size:11.5px;margin-top:4px;">✅ تۆمارکراوە • ⚠️ بەشێکی تۆمار نەکراوە • ⏳ هیچ تۆمار نەکراوە • کلیک لەسەر بەش بۆ بینینی ڕۆژانە</div>`;
+}
+let managerTodayInfo = {unrecorded:[], partial:[]};
+function renderManagerAlerts(){
+  const box = document.getElementById('managerAlerts');
+  if(!box || !db) return;
+  let html = '';
+  if(managerTodayInfo.unrecorded.length) html += `<div class="mgrAlert">⏳ ئەم بەشانە ئەمڕۆ ئامادەبوونیان تۆمار نەکراوە: ${managerTodayInfo.unrecorded.map(escapeHtml).join('، ')}</div>`;
+  if(managerTodayInfo.partial.length) html += `<div class="mgrAlert info">⚠️ بەشێکی کارمەندان تۆمار نەکراون: ${managerTodayInfo.partial.map(escapeHtml).join('، ')}</div>`;
+  let notes = 0;
+  try{ const r = db.exec(`SELECT COUNT(*) FROM manager_notes`); notes = r.length ? r[0].values[0][0] : 0; }catch(e){}
+  if(notes>0) html += `<div class="mgrAlert info" style="cursor:pointer;" onclick="document.getElementById('managerNotesTitle').scrollIntoView({behavior:'smooth'})">📝 ${notes} ئاگاداری نوێ لە خوارەوە</div>`;
+  box.innerHTML = html;
+}
+function renderManagerScaleCards(){
+  const box = document.getElementById('managerScaleCards');
+  if(!box || !db) return;
+  const today = scaleTodayStr(), ym = today.slice(0,7);
+  const one = (kind,label)=>{
+    const d = scaleQuery(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND rec_date=?`,[kind,today])[0][0];
+    const m = scaleQuery(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND substr(rec_date,1,7)=?`,[kind,ym])[0][0];
+    return `<button class="mgrScaleCard" onclick="openScaleModal('${kind}')"><b>${label}</b><span>ئەمڕۆ</span><strong>${fmtTons(d)}</strong><span>مانگ: ${fmtTons(m)} تەن</span></button>`;
+  };
+  box.innerHTML = one('sale','🚚 فرۆشتن') + one('scrap','♻️ سکراب');
 }
 function renderManagerTotals(){
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase());
