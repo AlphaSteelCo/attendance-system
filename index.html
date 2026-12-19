@@ -1225,7 +1225,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
     <div id="scaleFormWrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <input type="date" id="scaleDate" class="input" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
-      <input type="number" id="scaleTons" step="0.001" min="0" inputmode="decimal" placeholder="تەن" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
+      <input type="text" id="scaleTons" inputmode="decimal" autocomplete="off" placeholder="تەن" oninput="scaleTonsSanitize(this)" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
       <input type="text" id="scaleCustomer" list="scaleCustomerList" placeholder="ناوی کڕیار" style="grid-column:1 / -1;font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
       <datalist id="scaleCustomerList"></datalist>
       <button class="btn" id="scaleSaveBtn" style="background:var(--ink);color:#fff;" onclick="saveScaleRecord()">➕ زیادکردن</button>
@@ -2804,6 +2804,18 @@ function scaleQuery(sql,args){
   try{ st.bind(args||[]); while(st.step()) out.push(st.get()); }finally{ st.free(); }
   return out;
 }
+function scaleNormalizeNum(v){
+  return String(v||'')
+    .replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x0660))
+    .replace(/[\u06F0-\u06F9]/g,c=>String(c.charCodeAt(0)-0x06F0))
+    .replace(/[,\u066B\u060C]/g,'.')
+    .replace(/[^0-9.]/g,'')
+    .replace(/^(\d*\.\d*).*$/,(m,a)=>a.replace(/\.(?=.*\.)/g,''));
+}
+function scaleTonsSanitize(el){
+  const v = scaleNormalizeNum(el.value);
+  if(v!==el.value) el.value = v;
+}
 function scaleTodayStr(){
   const d = new Date(), p = n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
@@ -2853,7 +2865,7 @@ function renderScale(){
 function saveScaleRecord(){
   if(!canEditScale()){ showToast('🔒 دەسەڵاتت نییە'); return; }
   const date = document.getElementById('scaleDate').value;
-  const tons = parseFloat(document.getElementById('scaleTons').value);
+  const tons = parseFloat(scaleNormalizeNum(document.getElementById('scaleTons').value));
   const cust = document.getElementById('scaleCustomer').value.trim();
   if(!date){ showToast('بەروار هەڵبژێرە'); return; }
   if(!(tons>=0) || isNaN(tons)){ showToast('تەن بنووسە'); return; }
