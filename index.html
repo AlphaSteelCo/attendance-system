@@ -3506,6 +3506,7 @@ function finishLogin(){
   document.documentElement.classList.toggle('uniformOnly', !!currentUser.uniformOnly);
   document.documentElement.classList.toggle('managerView', !!currentUser.managerView);
   document.documentElement.classList.remove('managerDept');
+  navReset();
   document.getElementById('deptPickerCard').style.display = (isFullAdmin || (isLimitedAdmin && !currentUser.managerView)) ? 'block':'none';
   document.getElementById('allDeptsBtnCard').style.display = (isFullAdmin || isLimitedAdmin) ? 'block':'none';
   const mgrNotesBtn = document.getElementById('managerNotesBtn');
@@ -3726,9 +3727,15 @@ function onDeptChange(){
 /* ======================================================================
    دیمەنی سەرەکی: ڕۆژانە <-> ڕاپۆرتی مانگانە
    ====================================================================== */
-function setMainTab(tab){
+function setMainTab(tab, fromNav){
   if(currentUser && (currentUser.uniformOnly || currentUser.managerView)) tab = 'daily';
   const isDaily = tab==='daily';
+  const wasMonthly = document.getElementById('monthlyView').style.display === 'block';
+  if(!isDaily && !wasMonthly && !tabLayer){
+    tabLayer = navPush({kind:'tab', close:()=>{ tabLayer = null; setMainTab('daily', true); }});
+  }else if(isDaily && tabLayer && !fromNav){
+    const l = tabLayer; tabLayer = null; navRelease(l);
+  }
   document.getElementById('dailyView').style.display = isDaily ? 'block':'none';
   document.getElementById('monthlyView').style.display = isDaily ? 'none':'block';
   document.getElementById('mainTabBtn_daily').classList.toggle('active', isDaily);
@@ -5085,6 +5092,9 @@ function goToDeptPage(tab, explicitId){
   selectDeptOption(id);
   setMainTab(tab);
   if(currentUser && currentUser.managerView){
+    if(!mgrDeptLayer){
+      mgrDeptLayer = navPush({kind:'mgrDept', close:()=>{ mgrDeptLayer = null; document.documentElement.classList.remove('managerDept'); try{ window.scrollTo(0,0); }catch(e){} }});
+    }
     document.documentElement.classList.add('managerDept');
     const nm = document.getElementById('managerBackDept');
     if(nm){ const r = db.exec(`SELECT name FROM departments WHERE id=${id}`); nm.textContent = r.length && r[0].values.length ? r[0].values[0][0] : ''; }
@@ -5093,6 +5103,7 @@ function goToDeptPage(tab, explicitId){
 }
 function exitManagerDept(){
   document.documentElement.classList.remove('managerDept');
+  if(mgrDeptLayer){ const l = mgrDeptLayer; mgrDeptLayer = null; navRelease(l); }
   try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
 }
 function openDeptDetail(id){
@@ -7277,17 +7288,69 @@ function refreshUIAfterSync(){
    یارمەتیدەرەکان
    ====================================================================== */
 let __modalZTop = 50;
-function openModal(id){
-  const el = document.getElementById(id);
-  if(!el) return;
-  el.style.zIndex = String(++__modalZTop);
-  el.classList.add('show');
+/* ===== دوگمەی گەڕانەوەی مۆبایل (Back) =====
+   هەر پەنجەرە/بەشێک کە دەکرێتەوە یەک هەنگاوی مێژوو (history) پڕ دەکات،
+   بۆیە Back تەنها ئەو پەنجەرە/بەشە دادەخات و ئەپەکە جێناهێڵێت. */
+var navLayers = [], navPending = [], navBackCount = 0, navFlushScheduled = false, navBusy = false, navIgnorePop = 0;
+var modalLayers = {}, mgrDeptLayer = null, tabLayer = null;
+try{ history.replaceState({nav:'base'}, ''); }catch(e){}
+function navPush(layer){
+  navLayers.push(layer);
+  if(navBusy || navFlushScheduled){ navPending.push(layer); return layer; }
+  try{ history.pushState({nav:true}, ''); }catch(e){}
+  return layer;
 }
-function closeModal(id){
+function navRelease(layer){
+  const idx = navLayers.lastIndexOf(layer);
+  if(idx < 0) return;
+  navLayers.splice(idx,1);
+  const pi = navPending.indexOf(layer);
+  if(pi >= 0){ navPending.splice(pi,1); return; } // هێشتا نەچووەتە مێژووەوە
+  navBackCount++;
+  if(!navFlushScheduled){ navFlushScheduled = true; Promise.resolve().then(navFlush); }
+}
+function navFlush(){
+  navFlushScheduled = false;
+  const n = navBackCount; navBackCount = 0;
+  if(n <= 0) return;
+  navBusy = true; navIgnorePop = 1;
+  try{ history.go(-n); }catch(e){ navBusy = false; navIgnorePop = 0; return; }
+  setTimeout(()=>{ if(navBusy){ navIgnorePop = 0; navAfterIgnoredPop(); } }, 600); // پاراستن ئەگەر popstate نەهات
+}
+function navAfterIgnoredPop(){
+  navBusy = false;
+  const p = navPending.splice(0);
+  p.forEach(()=>{ try{ history.pushState({nav:true}, ''); }catch(e){} });
+}
+function navReset(){
+  navLayers.length = 0; navPending.length = 0; modalLayers = {}; mgrDeptLayer = null; tabLayer = null;
+}
+window.addEventListener('popstate', ()=>{
+  if(navIgnorePop > 0){ navIgnorePop = 0; navAfterIgnoredPop(); return; }
+  const layer = navLayers.pop();
+  if(!layer) return;
+  try{ layer.close(); }catch(e){}
+});
+function closeModalDom(id){
   const el = document.getElementById(id);
   if(!el) return;
   el.classList.remove('show');
   el.style.zIndex = '';
+}
+function openModal(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const already = el.classList.contains('show');
+  el.style.zIndex = String(++__modalZTop);
+  el.classList.add('show');
+  if(!already && !modalLayers[id]){
+    modalLayers[id] = navPush({kind:'modal', id, close:()=>{ delete modalLayers[id]; closeModalDom(id); }});
+  }
+}
+function closeModal(id){
+  closeModalDom(id);
+  const layer = modalLayers[id];
+  if(layer){ delete modalLayers[id]; navRelease(layer); }
 }
 function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function showToast(msg){
