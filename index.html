@@ -777,6 +777,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
+  .scaleInp{font:inherit;font-size:16px;padding:9px;border:1.5px solid var(--line);border-radius:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:#fff;color:inherit;}
+  .scaleModalBox{box-sizing:border-box;max-width:100%;overflow-x:hidden;}
+  .scaleModalBox .dsTable{min-width:0;width:100%;font-size:12.5px;}
+  .scaleModalBox .dsTable th,.scaleModalBox .dsTable td{padding:6px 4px;word-break:break-word;}
+  #scaleFormWrap .btn{min-width:0;width:100%;box-sizing:border-box;}
   .mgrAlert{background:#fdecea;border:1.5px solid #f5a6a0;color:#a1190f;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13px;font-weight:700;}
   .mgrAlert.info{background:#fff8e1;border-color:#f0d98a;color:#7a5a00;}
   .mgrScaleCard{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:#fff;text-align:center;cursor:pointer;font:inherit;}
@@ -1218,22 +1223,22 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 
 <!-- ===== All Departments Modal (admin) ===== -->
 <div class="overlay" id="scaleModal">
-  <div class="modal" style="max-width:640px;">
+  <div class="modal scaleModalBox" style="max-width:640px;">
     <div class="modalHead">
       <h3 id="scaleTitle"></h3>
       <button class="closeX" onclick="closeModal('scaleModal')">✕</button>
     </div>
-    <div id="scaleFormWrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <input type="date" id="scaleDate" class="input" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
-      <input type="text" id="scaleTons" inputmode="decimal" autocomplete="off" placeholder="تەن" oninput="scaleTonsSanitize(this)" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
-      <input type="text" id="scaleCustomer" list="scaleCustomerList" placeholder="ناوی کڕیار" style="grid-column:1 / -1;font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;">
+    <div id="scaleFormWrap" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box;">
+      <input type="date" id="scaleDate" class="scaleInp">
+      <input type="text" id="scaleTons" inputmode="decimal" autocomplete="off" placeholder="تەن" oninput="scaleTonsSanitize(this)" class="scaleInp">
+      <input type="text" id="scaleCustomer" list="scaleCustomerList" placeholder="ناوی کڕیار" class="scaleInp" style="grid-column:1 / -1;">
       <datalist id="scaleCustomerList"></datalist>
       <button class="btn" id="scaleSaveBtn" style="background:var(--ink);color:#fff;" onclick="saveScaleRecord()">➕ زیادکردن</button>
       <button class="btn btn-outline" id="scaleCancelBtn" style="display:none;" onclick="cancelScaleEdit()">هەڵوەشاندنەوە</button>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
       <b style="font-size:13px;">📅 بینینی لیستی ڕۆژ:</b>
-      <input type="date" id="scaleViewDate" onchange="renderScale()" style="font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;">
+      <input type="date" id="scaleViewDate" onchange="renderScale()" class="scaleInp" style="width:auto;flex:1;min-width:0;padding:6px 8px;">
       <button class="btn btn-outline btn-sm" onclick="scaleGoToday()">ئەمڕۆ</button>
     </div>
     <div id="scaleTotals" style="display:flex;gap:8px;margin-bottom:10px;"></div>
