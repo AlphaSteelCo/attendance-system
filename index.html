@@ -2977,8 +2977,16 @@ function renderManagerToday(){
   const lateHtml = lateRows.length
     ? `<table class="dsTable mgrTodayTbl"><thead><tr><th>#</th><th>ناو</th><th>بەش</th><th>کات</th><th>تێبینی</th></tr></thead><tbody>${lateRows.map(([eid,ename,did,dname,st,note],i)=>`<tr class="mgrRow" onclick="openManagerRecord(${did},${eid})"><td>${i+1}</td><td>${escapeHtml(ename)}</td><td>${escapeHtml(dname)}</td><td>${escapeHtml(st||'—')}</td><td style="text-align:right;font-size:11.5px;">${escapeHtml(note)}</td></tr>`).join('')}</tbody></table>`
     : '<div class="muted" style="font-size:12.5px;">هیچ درەنگێک نییە 👌</div>';
+  // کۆی استیقالەی ئەم مانگە: ئەو کارمەندانەی لە بەشی استیقالەن و بەرواری گواستنەوەیان لە ئەم مانگەدایە
+  const rnames = RESIGNATION_DEPT_NAMES.map(n=>`'${n.replace(/'/g,"''")}'`).join(',');
+  const monthStart = rd.y*10000 + rd.m*100 + 1, monthEnd = rd.y*10000 + rd.m*100 + 31;
+  let resMonth = 0;
+  try{
+    const rr = db.exec(`SELECT COUNT(*) FROM employees e JOIN departments d ON d.id=e.dept_id WHERE TRIM(d.name) IN (${rnames}) AND e.dept_since BETWEEN ${monthStart} AND ${monthEnd}`);
+    resMonth = rr.length ? rr[0].values[0][0] : 0;
+  }catch(e){}
   const stat = (bg,label,n)=>`<div style="flex:1;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:22px;">${n}</b></div>`;
-  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px;">${stat('#e8f5e9','✅ ئامادەبوو',tp)}${stat('#fff3e0','🕒 درەنگ',tl)}${stat('#fdecea','❌ ئامادەنەبوو',ta)}</div>${tn?`<div class="muted" style="font-size:12px;margin:-4px 0 10px;">⏳ ${tn} کرێکار تۆمار نەکراون</div>`:''}<div style="font-weight:800;font-size:13px;margin-bottom:6px;">🕒 لیستی درەنگەکان</div>${lateHtml}<div class="muted" style="font-size:11.5px;margin-top:4px;">کلیک لەسەر هەر ڕیکۆردێک دەتبات بۆ ڕیکۆردەکەی لە ڕۆژانە</div>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px;">${stat('#e8f5e9','✅ ئامادەبوو',tp)}${stat('#fff3e0','🕒 درەنگ',tl)}${stat('#fdecea','❌ ئامادەنەبوو',ta)}${stat('#ede7f6','🚪 استیقالە (ئەم مانگە)',resMonth)}</div>${tn?`<div class="muted" style="font-size:12px;margin:-4px 0 10px;">⏳ ${tn} کرێکار تۆمار نەکراون</div>`:''}<div style="font-weight:800;font-size:13px;margin-bottom:6px;">🕒 لیستی درەنگەکان</div>${lateHtml}<div class="muted" style="font-size:11.5px;margin-top:4px;">کلیک لەسەر هەر ڕیکۆردێک دەتبات بۆ ڕیکۆردەکەی لە ڕۆژانە</div>`;
 }
 let managerTodayInfo = {unrecorded:[], partial:[]};
 function openManagerRecord(deptId, empId){
