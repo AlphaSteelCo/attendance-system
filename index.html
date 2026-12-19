@@ -2959,9 +2959,24 @@ function renderManagerToday(){
     return `<tr class="mgrRow" onclick="goToDeptPage('daily',${o.id})"><td>${escapeHtml(o.name)}</td><td>${o.present}</td><td>${o.late}</td><td>${o.absent}</td><td>${st}</td></tr>`;
   }).join('');
   document.getElementById('managerTodayTitle').innerHTML = `📅 ئەمڕۆ <span class="muted" style="font-size:12px;font-weight:400;">${uniFmt(rd.int)}</span>`;
-  box.innerHTML = `<table class="dsTable mgrTodayTbl"><thead><tr><th>بەش</th><th>✅ ئامادە</th><th>🕒 درەنگ</th><th>❌ نەهاتوو</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">هیچ بەشێک نییە</td></tr>'}<tr class="dsT"><td>کۆ</td><td>${tp}</td><td>${tl}</td><td>${ta}</td><td>${tn?('⏳ '+tn):''}</td></tr></tbody></table><div class="muted" style="font-size:11.5px;margin-top:4px;">✅ تۆمارکراوە • ⚠️ بەشێکی تۆمار نەکراوە • ⏳ هیچ تۆمار نەکراوە • کلیک لەسەر بەش بۆ بینینی ڕۆژانە</div>`;
+  // لیستی درەنگەکان
+  const lr = db.exec(`SELECT e.id, e.name, e.dept_id, COALESCE(d.name,''), ea.start_time, COALESCE(ea.note,'') FROM employee_attendance ea JOIN employees e ON e.id=ea.employee_id LEFT JOIN departments d ON d.id=e.dept_id WHERE ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND ea.status='late' AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id AND (e.dept_since IS NULL OR e.dept_since<=${rd.int}) ORDER BY d.name, e.name`);
+  const lateRows = (lr.length ? lr[0].values : []).filter(v=>!resign.includes(String(v[3]||'').trim().toLowerCase()));
+  const lateHtml = lateRows.length
+    ? `<table class="dsTable mgrTodayTbl"><thead><tr><th>#</th><th>ناو</th><th>بەش</th><th>کات</th><th>تێبینی</th></tr></thead><tbody>${lateRows.map(([eid,ename,did,dname,st,note],i)=>`<tr class="mgrRow" onclick="openManagerRecord(${did},${eid})"><td>${i+1}</td><td>${escapeHtml(ename)}</td><td>${escapeHtml(dname)}</td><td>${escapeHtml(st||'—')}</td><td style="text-align:right;font-size:11.5px;">${escapeHtml(note)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="muted" style="font-size:12.5px;">هیچ درەنگێک نییە 👌</div>';
+  const stat = (bg,label,n)=>`<div style="flex:1;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:22px;">${n}</b></div>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px;">${stat('#e8f5e9','✅ ئامادەبوو',tp)}${stat('#fff3e0','🕒 درەنگ',tl)}${stat('#fdecea','❌ ئامادەنەبوو',ta)}</div>${tn?`<div class="muted" style="font-size:12px;margin:-4px 0 10px;">⏳ ${tn} کرێکار تۆمار نەکراون</div>`:''}<div style="font-weight:800;font-size:13px;margin-bottom:6px;">🕒 لیستی درەنگەکان</div>${lateHtml}<div class="muted" style="font-size:11.5px;margin-top:4px;">کلیک لەسەر هەر ڕیکۆردێک دەتبات بۆ ڕیکۆردەکەی لە ڕۆژانە</div>`;
 }
 let managerTodayInfo = {unrecorded:[], partial:[]};
+function openManagerRecord(deptId, empId){
+  const rd = attendanceReportDay();
+  selYear = rd.y; selMonth = rd.m - 1;
+  goToDeptPage('daily', deptId);
+  try{ buildYearPicker(); buildMonthTabs(); }catch(e){}
+  try{ renderCalendar(); }catch(e){}
+  openDayModal(rd.d, empId);
+}
 function renderManagerAlerts(){
   const box = document.getElementById('managerAlerts');
   if(!box || !db) return;
