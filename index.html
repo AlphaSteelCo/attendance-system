@@ -989,6 +989,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <div class="sectionTitle" style="margin-top:16px;" id="managerTodayTitle">📅 ئەمڕۆ</div>
       <div id="managerAlerts"></div>
       <div id="managerToday" style="overflow-x:auto;"></div>
+      <div class="sectionTitle" style="margin-top:16px;">💰 پاداشت</div>
+      <div id="managerRewards" style="overflow-x:auto;"></div>
       <div class="sectionTitle" id="managerNotesTitle" style="margin-top:16px;">📝 ئاگاداری و نۆتەکان</div>
       <div id="managerNotesList"></div>
       <div id="managerNoteBox" style="display:none;margin-top:10px;">
@@ -3258,6 +3260,7 @@ function renderManagerPanel(){
   renderManagerAlerts();
   renderManagerScaleCards();
   renderManagerTotals();
+  renderManagerRewards();
   renderManagerNotes(true);
 }
 function renderManagerToday(){
@@ -3341,6 +3344,20 @@ function renderManagerScaleCards(){
     return `<button class="mgrScaleCard" onclick="openScaleModal('${kind}')"><b>${label}</b><span>ئەمڕۆ</span><strong>${fmtTons(d)}</strong><span>مانگ: ${fmtTons(m)} تەن</span></button>`;
   };
   box.innerHTML = one('sale','🚚 فرۆشتن') + one('scrap','♻️ سکراب');
+}
+function renderManagerRewards(){
+  const box = document.getElementById('managerRewards');
+  if(!box || !db) return;
+  const rows = ['day','night'].map(kind=>{
+    const r = scaleQuery(`SELECT amount,rec_date,currency FROM reward_settings WHERE kind=?`,[kind]);
+    const label = kind==='night' ? '🌙 شەو' : '☀️ ڕۆژ';
+    if(!r.length) return `<tr><td>${label}</td><td class="muted">—</td><td class="muted">—</td></tr>`;
+    const cnt = scaleQuery(`SELECT COUNT(*) FROM reward_members m JOIN employees e ON e.id=m.employee_id WHERE m.kind=?`,[kind])[0][0];
+    const cur = rewardCur(r[0][2]);
+    const total = (Number(r[0][0])||0) * cnt;
+    return `<tr><td>${label}</td><td>${escapeHtml(String(r[0][1]||'').replace(/-/g,'/'))}</td><td><b>${rewardFmt(total)} ${cur.word}</b></td></tr>`;
+  }).join('');
+  box.innerHTML = `<table class="dsTable"><thead><tr><th>شەفت</th><th>بەروار</th><th>بڕی پارە</th></tr></thead><tbody>${rows}</tbody></table><div class="muted" style="font-size:11.5px;margin-top:4px;">کۆتا پاداشتی تۆمارکراو بۆ هەر شەفتێک</div>`;
 }
 function renderManagerTotals(){
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase());
