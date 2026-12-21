@@ -1232,7 +1232,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   <div class="modal scaleModalBox" style="max-width:680px;">
     <div class="modalHead">
       <h3 id="rewardTitle"></h3>
-      <button class="closeX" onclick="closeModal('rewardModal')">✕</button>
+      <button class="closeX" onclick="rewardClose()">✕</button>
     </div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box;">
       <label style="font-size:12px;">بەروار<input type="date" id="rewardDate" class="scaleInp" oninput="rewardChanged()"></label>
@@ -1254,7 +1254,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     <div class="rewardEditOnly" style="margin-bottom:8px;"><button class="btn btn-outline btn-sm" id="rewardAddAllBtn" onclick="rewardAddAllShift()"></button></div>
     <div style="overflow-x:auto;"><table class="dsTable" id="rewardTable"></table></div>
     <div id="rewardTotals" style="margin-top:10px;font-size:13px;font-weight:700;"></div>
-    <div id="rewardPrintWrap" style="margin-top:12px;display:none;"><button class="btn" style="width:100%;background:var(--ink);color:#fff;" onclick="rewardPrint()">🖨️ پرێنت</button></div>
+    <div id="rewardDirty" style="display:none;margin-top:10px;font-size:12px;font-weight:700;color:#c26a00;">● گۆڕانکاری هەیە کە هێشتا سەیڤ نەکراوە</div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button class="btn rewardEditOnly" id="rewardSaveBtn" style="flex:1;background:#2e9e4f;color:#fff;" onclick="rewardSaveNow()">💾 سەیڤ</button>
+      <button class="btn" id="rewardPrintWrap" style="flex:1;background:var(--ink);color:#fff;display:none;" onclick="rewardPrint()">🖨️ پرێنت</button>
+    </div>
   </div>
 </div>
 
@@ -2895,8 +2899,21 @@ function rewardLoadSettings(){
   }
   return {exists:false, amount:10000, date:scaleTodayStr(), to:'بەشی ژمێریاری', body:REWARD_DEFAULT_BODY, currency:'IQD', book:''};
 }
+var rewardDraft = [], rewardDirty = false;
 function rewardMembers(){
-  return scaleQuery(`SELECT m.id,e.id,e.name,e.emp_code,e.shift_type FROM reward_members m JOIN employees e ON e.id=m.employee_id WHERE m.kind=? ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[rewardKind]);
+  const ids = rewardDraft.map(x=>parseInt(x,10)).filter(x=>x>0);
+  if(!ids.length) return [];
+  return scaleQuery(`SELECT e.id,e.id,e.name,e.emp_code,e.shift_type FROM employees e WHERE e.id IN (${ids.join(',')}) ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[]);
+}
+function rewardSetDirty(v){
+  rewardDirty = !!v;
+  const el = document.getElementById('rewardDirty');
+  if(el) el.style.display = rewardDirty ? '' : 'none';
+}
+function rewardClose(){
+  if(rewardDirty && canEditReward() && !confirm('گۆڕانکاریەکانت سەیڤ نەکراون. دڵنیایت دەتەوێت دابخەیت؟')) return;
+  rewardSetDirty(false);
+  closeModal('rewardModal');
 }
 function rewardCurrent(){
   const amount = parseFloat(scaleNormalizeNum(document.getElementById('rewardAmount').value)) || 0;
@@ -2926,13 +2943,16 @@ function rewardSaveNow(){
   if(!canEditReward()) return;
   const c = rewardCurrent();
   db.run(`INSERT OR REPLACE INTO reward_settings (kind,amount,rec_date,to_text,body,currency,book_no) VALUES (?,?,?,?,?,?,?)`,[rewardKind,c.amount,c.date,c.to,c.body,c.cur.code,c.book]);
+  db.run(`DELETE FROM reward_members WHERE kind=?`,[rewardKind]);
+  rewardDraft.forEach(id=>db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]));
   persistLocal();
   debouncedSync();
+  rewardSetDirty(false);
+  showToast('سەیڤ کرا ✓');
 }
 function rewardChanged(){
+  rewardSetDirty(true);
   rewardRender(false);
-  clearTimeout(rewardSaveTimer);
-  rewardSaveTimer = setTimeout(rewardSaveNow, 500);
 }
 function openRewardModal(kind){
   rewardKind = kind;
@@ -2951,11 +2971,12 @@ function openRewardModal(kind){
   document.querySelectorAll('#rewardModal .rewardEditOnly').forEach(el=>{ el.style.display = edit ? '' : 'none'; });
   ['rewardDate','rewardCurrency','rewardAmount','rewardTo','rewardBook','rewardBody'].forEach(id=>{ document.getElementById(id).disabled = !edit; });
   // یەکەم جار: کارمەندانی ئەو شەفتە بە خۆکار زیاد دەکرێن
+  rewardDraft = scaleQuery(`SELECT employee_id FROM reward_members WHERE kind=?`,[rewardKind]).map(r=>r[0]);
+  rewardSetDirty(false);
   if(!st.exists && edit){
     const sh = rewardShiftWord();
-    const emps = scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,sh]);
-    emps.forEach(([id])=>db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]));
-    rewardSaveNow();
+    rewardDraft = scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,sh]).map(r=>r[0]);
+    rewardSetDirty(true);
   }
   rewardRender(true);
   openModal('rewardModal');
@@ -2993,23 +3014,22 @@ function rewardAddMember(eid){
   if(!eid) return;
   const have = new Set(rewardMembers().map(m=>m[1]));
   if(have.has(eid)){ showToast('پێشتر زیادکراوە'); return; }
-  db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,eid]);
-  rewardSaveNow();
+  rewardDraft.push(eid);
+  rewardSetDirty(true);
   rewardRender(true);
   const inp = document.getElementById('rewardSearch');
   if(inp){ inp.value=''; rewardSearchRun(); inp.focus(); }
-  showToast('زیادکرا ✓');
 }
 function rewardAddAllShift(){
   if(!canEditReward()) return;
   const have = new Set(rewardMembers().map(m=>m[1]));
-  scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,rewardShiftWord()]).forEach(([id])=>{ if(!have.has(id)) db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]); });
-  rewardSaveNow(); rewardRender(true);
+  scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,rewardShiftWord()]).forEach(([id])=>{ if(!have.has(id)) rewardDraft.push(id); });
+  rewardSetDirty(true); rewardRender(true);
 }
 function rewardRemoveMember(mid){
   if(!canEditReward()) return;
-  db.run(`DELETE FROM reward_members WHERE id=?`,[mid]);
-  rewardSaveNow(); rewardRender(true);
+  rewardDraft = rewardDraft.filter(x=>x!==mid);
+  rewardSetDirty(true); rewardRender(true);
 }
 function rewardResetBody(){
   if(!canEditReward()) return;
