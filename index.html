@@ -773,7 +773,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .resignView .tabsRow, .resignView #calendarCard, .resignView #shiftsCard, .resignView #monthlyView, .resignView #dailyReminderBanner{display:none !important;}
   .uniformOnly .tabsRow, .uniformOnly #calendarCard, .uniformOnly #shiftsCard, .uniformOnly #monthlyView, .uniformOnly #dailyReminderBanner, .uniformOnly #empAbsLinkBtn, .uniformOnly #empHistoryLinkBtn{display:none !important;}
   .managerView .tabsRow, .managerView #monthlyView, .managerView #deptPickerCard, .managerView #dailyReminderBanner, .managerView #uniformReportBtn{display:none !important;}
-  .managerView:not(.managerDept) #scaleLinksRow, .managerView:not(.managerDept) #calendarCard, .managerView:not(.managerDept) #shiftsCard, .managerView:not(.managerDept) #dailyView{display:none !important;}
+  .managerView:not(.managerDept) #rollingLinksRow, .managerView:not(.managerDept) #scaleLinksRow, .managerView:not(.managerDept) #calendarCard, .managerView:not(.managerDept) #shiftsCard, .managerView:not(.managerDept) #dailyView{display:none !important;}
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
@@ -1025,6 +1025,12 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="btn btn-outline" style="flex:1;" onclick="openScaleModal('scrap')">♻️ سکراب</button>
     </div>
 
+    <!-- ڕۆڵینگ میل: پاداشت -->
+    <div id="rollingLinksRow" style="display:none;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-outline" style="flex:1;" onclick="openRewardModal('day')">☀️ پاداشتی شەفتی ڕۆژ</button>
+      <button class="btn btn-outline" style="flex:1;" onclick="openRewardModal('night')">🌙 پاداشتی شەفتی شەو</button>
+    </div>
+
     <!-- Main view switcher -->
     <div class="tabsRow">
       <button class="active" id="mainTabBtn_daily" onclick="setMainTab('daily')"><span class="liveIcon liveIcon2">📅</span> ڕۆژانە</button>
@@ -1222,6 +1228,35 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 </div>
 
 <!-- ===== All Departments Modal (admin) ===== -->
+<div class="overlay" id="rewardModal">
+  <div class="modal scaleModalBox" style="max-width:680px;">
+    <div class="modalHead">
+      <h3 id="rewardTitle"></h3>
+      <button class="closeX" onclick="closeModal('rewardModal')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box;">
+      <label style="font-size:12px;">بەروار<input type="date" id="rewardDate" class="scaleInp" oninput="rewardChanged()"></label>
+      <label style="font-size:12px;">بڕی پاداشت بۆ هەر کارمەندێک (دینار)<input type="text" id="rewardAmount" inputmode="decimal" autocomplete="off" class="scaleInp" oninput="scaleTonsSanitize(this);rewardChanged()"></label>
+      <label style="font-size:12px;grid-column:1 / -1;">بۆ /<input type="text" id="rewardTo" class="scaleInp" oninput="rewardChanged()"></label>
+    </div>
+    <div style="margin-top:10px;font-size:12px;font-weight:700;">📝 دەقی ڕاپۆرت (دەتوانیت بیگۆڕیت)</div>
+    <textarea id="rewardBody" rows="6" class="scaleInp" style="resize:vertical;line-height:1.7;" oninput="rewardChanged()"></textarea>
+    <div class="muted" style="font-size:11px;margin-top:3px;">خۆکار دەنووسرێن: <b dir="ltr">{count}</b> ژمارەی کارمەند • <b dir="ltr">{shift}</b> شەفت • <b dir="ltr">{amount}</b> بڕ • <b dir="ltr">{date}</b> بەروار • <b dir="ltr">{total}</b> کۆی گشتی • <b dir="ltr">{totalWords}</b> کۆی گشتی بە نووسین</div>
+    <div style="display:flex;gap:8px;margin:6px 0;"><button class="btn btn-outline btn-sm rewardEditOnly" onclick="rewardResetBody()">↺ گەڕانەوە بۆ دەقی بنەڕەتی</button></div>
+    <div id="rewardPreview" style="background:#f6f6f6;border-radius:10px;padding:10px;font-size:13px;line-height:1.8;"></div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;"><b style="font-size:13px;" id="rewardMembersTitle"></b></div>
+    <div class="rewardEditOnly" style="display:flex;gap:6px;margin-bottom:8px;">
+      <select id="rewardAddSel" class="scaleInp" style="flex:1;"></select>
+      <button class="btn btn-sm" style="background:var(--ink);color:#fff;flex-shrink:0;" onclick="rewardAddMember()">➕</button>
+    </div>
+    <div class="rewardEditOnly" style="margin-bottom:8px;"><button class="btn btn-outline btn-sm" id="rewardAddAllBtn" onclick="rewardAddAllShift()"></button></div>
+    <div style="overflow-x:auto;"><table class="dsTable" id="rewardTable"></table></div>
+    <div id="rewardTotals" style="margin-top:10px;font-size:13px;font-weight:700;"></div>
+    <div id="rewardPrintWrap" style="margin-top:12px;display:none;"><button class="btn" style="width:100%;background:var(--ink);color:#fff;" onclick="rewardPrint()">🖨️ پرێنت</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="scaleModal">
   <div class="modal scaleModalBox" style="max-width:640px;">
     <div class="modalHead">
@@ -2057,6 +2092,8 @@ function ensureSchema(){
   if(!laColNames.includes('manager_view')){
     db.run(`ALTER TABLE limited_admins ADD COLUMN manager_view INTEGER DEFAULT 0`);
   }
+  db.run(`CREATE TABLE IF NOT EXISTS reward_settings (kind TEXT PRIMARY KEY, amount REAL, rec_date TEXT, to_text TEXT, body TEXT)`);
+  db.run(`CREATE TABLE IF NOT EXISTS reward_members (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, employee_id INTEGER NOT NULL)`);
   db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
   const mnInfo = db.exec(`PRAGMA table_info(manager_notes)`);
@@ -2787,6 +2824,200 @@ function waReminderBtnHtml(deptId){
   return `<button class="waRemindBtn" onclick="event.stopPropagation();sendDeptReminderWhatsApp(${deptId})">📤 ناردنی بیرخستنەوە بە واتساپ</button>`;
 }
 
+// ===== ڕۆڵینگ میل: پاداشت =====
+var rewardKind = 'day', rewardSaveTimer = null;
+const REWARD_DEFAULT_BODY = 'بە بڕیاری بەڕێز بەڕێوەبەری گشتی بڕیاردرا بە پاداشت کردنی سەرجەم ئەم ناوانەی کە لای خوارەوە ئاماژەی پێدراوە کە ({count}) کارمەند لە شەفتی {shift} / ڕۆلینگ میل کاردەکەن کە هەستاون بە بەرزکردنەوەی بەرهەمهێنانی شیش، بە بڕی ({amount}) دینار بۆ هەر کارمەندێک، بۆ (1) ڕۆژ لە بەرواری ({date})، کۆی گشتی پارەی خەرجکراو دەکاتە ({total}) د.ع تەنها {totalWords}.';
+function isRollingDept(id){
+  if(!id || !db) return false;
+  const r = db.exec(`SELECT name FROM departments WHERE id=${id}`);
+  const raw = r.length && r[0].values.length ? String(r[0].values[0][0]||'') : '';
+  const n = raw.replace(/[\u200c\u200d\u200e\u200f\s]/g,'').replace(/ڕ/g,'ر').replace(/ڵ/g,'ل').replace(/[ۆۊ]/g,'و').replace(/ێ/g,'ی').replace(/ە/g,'ه').replace(/ي/g,'ی').toLowerCase();
+  return n.includes('رولینگ') || n.includes('رولین') || n.includes('rolling');
+}
+// ژمارە بە نووسینی کوردی (سۆرانی)
+function kuWords(num){
+  num = Math.floor(Number(num)||0);
+  if(num===0) return 'سفر';
+  const U=['','یەک','دوو','سێ','چوار','پێنج','شەش','حەوت','هەشت','نۆ'];
+  const T10=['دە','یازدە','دوازدە','سێزدە','چواردە','پازدە','شازدە','حەڤدە','هەژدە','نۆزدە'];
+  const TENS=['','','بیست','سی','چل','پەنجا','شەست','حەفتا','هەشتا','نەوەد'];
+  const w3 = n=>{
+    const parts=[]; const h=Math.floor(n/100), r=n%100;
+    if(h) parts.push(h===1?'سەد':U[h]+' سەد');
+    if(r){
+      if(r<10) parts.push(U[r]);
+      else if(r<20) parts.push(T10[r-10]);
+      else { const t=Math.floor(r/10), u=r%10; parts.push(u ? TENS[t]+' و '+U[u] : TENS[t]); }
+    }
+    return parts.join(' و ');
+  };
+  const out=[];
+  const bil=Math.floor(num/1e9), mil=Math.floor(num%1e9/1e6), th=Math.floor(num%1e6/1e3), rest=num%1e3;
+  if(bil) out.push(w3(bil)+' ملیار');
+  if(mil) out.push(w3(mil)+' ملیۆن');
+  if(th) out.push(th===1?'هەزار':w3(th)+' هەزار');
+  if(rest) out.push(w3(rest));
+  return out.join(' و ');
+}
+function rewardFmt(n){ return (Number(n)||0).toLocaleString('en-US'); }
+function canEditReward(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
+function rewardShiftWord(){ return rewardKind==='night' ? 'شەو' : 'ڕۆژ'; }
+function rewardLoadSettings(){
+  const r = scaleQuery(`SELECT amount,rec_date,to_text,body FROM reward_settings WHERE kind=?`,[rewardKind]);
+  if(r.length) return {exists:true, amount:r[0][0], date:r[0][1], to:r[0][2], body:r[0][3]};
+  return {exists:false, amount:10000, date:scaleTodayStr(), to:'بەشی ژمێریاری', body:REWARD_DEFAULT_BODY};
+}
+function rewardMembers(){
+  return scaleQuery(`SELECT m.id,e.id,e.name,e.emp_code,e.shift_type FROM reward_members m JOIN employees e ON e.id=m.employee_id WHERE m.kind=? ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[rewardKind]);
+}
+function rewardCurrent(){
+  const amount = parseFloat(scaleNormalizeNum(document.getElementById('rewardAmount').value)) || 0;
+  const date = document.getElementById('rewardDate').value || scaleTodayStr();
+  const to = document.getElementById('rewardTo').value;
+  const body = document.getElementById('rewardBody').value;
+  const members = rewardMembers();
+  const count = members.length, total = count*amount;
+  return {amount,date,to,body,members,count,total};
+}
+function rewardFillText(c){
+  const dateTxt = String(c.date).replace(/-/g,'/');
+  return String(c.body)
+    .split('{count}').join(String(c.count))
+    .split('{shift}').join(rewardShiftWord())
+    .split('{amount}').join(rewardFmt(c.amount))
+    .split('{date}').join(dateTxt)
+    .split('{totalWords}').join(kuWords(c.total)+' دینار')
+    .split('{total}').join(rewardFmt(c.total));
+}
+function rewardSubject(){ return rewardKind==='night' ? 'پاداشت — 🌙 شەفتی شەو' : 'پاداشت — ☀️ شەفتی ڕۆژ'; }
+function rewardSaveNow(){
+  if(!canEditReward()) return;
+  const c = rewardCurrent();
+  db.run(`INSERT OR REPLACE INTO reward_settings (kind,amount,rec_date,to_text,body) VALUES (?,?,?,?,?)`,[rewardKind,c.amount,c.date,c.to,c.body]);
+  persistLocal();
+  debouncedSync();
+}
+function rewardChanged(){
+  rewardRender(false);
+  clearTimeout(rewardSaveTimer);
+  rewardSaveTimer = setTimeout(rewardSaveNow, 500);
+}
+function openRewardModal(kind){
+  rewardKind = kind;
+  const st = rewardLoadSettings();
+  document.getElementById('rewardTitle').textContent = '🏭 ' + rewardSubject();
+  document.getElementById('rewardDate').value = st.date;
+  document.getElementById('rewardAmount').value = String(st.amount);
+  document.getElementById('rewardTo').value = st.to;
+  document.getElementById('rewardBody').value = st.body;
+  const edit = canEditReward();
+  const pw = document.getElementById('rewardPrintWrap');
+  if(pw) pw.style.display = (currentUser && currentUser.role==='admin') ? '' : 'none';
+  document.querySelectorAll('#rewardModal .rewardEditOnly').forEach(el=>{ el.style.display = edit ? '' : 'none'; });
+  ['rewardDate','rewardAmount','rewardTo','rewardBody'].forEach(id=>{ document.getElementById(id).disabled = !edit; });
+  // یەکەم جار: کارمەندانی ئەو شەفتە بە خۆکار زیاد دەکرێن
+  if(!st.exists && edit){
+    const sh = rewardShiftWord();
+    const emps = scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,sh]);
+    emps.forEach(([id])=>db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]));
+    rewardSaveNow();
+  }
+  rewardRender(true);
+  openModal('rewardModal');
+}
+function rewardRender(refreshSelect){
+  const c = rewardCurrent();
+  const edit = canEditReward();
+  document.getElementById('rewardPreview').textContent = rewardFillText(c);
+  document.getElementById('rewardMembersTitle').textContent = `👥 کارمەندان (${c.count})`;
+  const rows = c.members.map(([mid,eid,name,code,shift],i)=>`<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(name)}</td><td>${escapeHtml(code||'')}</td><td>${escapeHtml(shift||'')}</td><td>${rewardFmt(c.amount)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="rewardRemoveMember(${mid})">🗑️</button></td>`:''}</tr>`).join('');
+  document.getElementById('rewardTable').innerHTML = `<thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت</th>${edit?'<th></th>':''}</tr></thead><tbody>${rows || `<tr><td colspan="${edit?6:5}" class="muted">هیچ کارمەندێک نییە</td></tr>`}</tbody>`;
+  document.getElementById('rewardTotals').innerHTML = `کۆی گشتی: ${rewardFmt(c.total)} د.ع<br><span class="muted" style="font-weight:400;">${escapeHtml(kuWords(c.total))} دینار</span>`;
+  const btn = document.getElementById('rewardAddAllBtn');
+  if(btn) btn.textContent = `➕ زیادکردنی هەموو کارمەندانی شەفتی ${rewardShiftWord()}`;
+  if(refreshSelect){
+    const sel = document.getElementById('rewardAddSel');
+    const have = new Set(c.members.map(m=>m[1]));
+    const emps = scaleQuery(`SELECT id,name,emp_code,shift_type FROM employees WHERE dept_id=? ORDER BY CAST(emp_code AS INTEGER), emp_code`,[currentDeptId]).filter(e=>!have.has(e[0]));
+    sel.innerHTML = '<option value="">— کارمەندێک هەڵبژێرە —</option>' + emps.map(([id,n,cd,sh])=>`<option value="${id}">${escapeHtml(cd||'')} — ${escapeHtml(n)}${sh?' ('+escapeHtml(sh)+')':''}</option>`).join('');
+  }
+}
+function rewardAddMember(){
+  if(!canEditReward()) return;
+  const v = parseInt(document.getElementById('rewardAddSel').value,10);
+  if(!v){ showToast('کارمەندێک هەڵبژێرە'); return; }
+  db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,v]);
+  rewardSaveNow(); rewardRender(true);
+}
+function rewardAddAllShift(){
+  if(!canEditReward()) return;
+  const have = new Set(rewardMembers().map(m=>m[1]));
+  scaleQuery(`SELECT id FROM employees WHERE dept_id=? AND shift_type=?`,[currentDeptId,rewardShiftWord()]).forEach(([id])=>{ if(!have.has(id)) db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]); });
+  rewardSaveNow(); rewardRender(true);
+}
+function rewardRemoveMember(mid){
+  if(!canEditReward()) return;
+  db.run(`DELETE FROM reward_members WHERE id=?`,[mid]);
+  rewardSaveNow(); rewardRender(true);
+}
+function rewardResetBody(){
+  if(!canEditReward()) return;
+  document.getElementById('rewardBody').value = REWARD_DEFAULT_BODY;
+  rewardChanged();
+}
+function rewardPrint(){
+  if(!(currentUser && currentUser.role==='admin')){ showToast('🔒 پرێنت تەنها بۆ سوپەر ئەدمینە'); return; }
+  const c = rewardCurrent();
+  const text = rewardFillText(c);
+  const rows = c.members.map(([mid,eid,name,code,shift],i)=>`<tr><td>${i+1}</td><td class="nm">${escapeHtml(name)}</td><td>${escapeHtml(code||'')}</td><td>${escapeHtml(shift||'')}</td><td>${rewardFmt(c.amount)}</td><td class="sg"></td></tr>`).join('');
+  const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ckb">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(rewardSubject())}</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ font-family:'Segoe UI', Tahoma, Arial, sans-serif; padding:28px; color:#1a1a1a; }
+  .line{ font-size:15px; font-weight:700; margin:4px 0; }
+  .body{ margin:16px 0; font-size:14.5px; line-height:2; text-align:justify; }
+  table{ width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
+  th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
+  th{ background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  td.nm{ text-align:right; }
+  td.sg{ width:22%; }
+  tr{ page-break-inside:avoid; }
+  .rewSign{ display:flex; justify-content:space-between; gap:16px; margin-top:80px; page-break-inside:avoid; }
+  .rewSignBox{ flex:1; text-align:center; }
+  .rewSignBox .ln{ border-top:1.5px solid #333; padding-top:8px; font-size:13.5px; font-weight:700; }
+  tfoot td{ font-weight:800; background:#f5f5f5; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  @media print{ body{ padding:8px; } }
+</style>
+</head>
+<body>
+  <div class="line">بۆ/ ${escapeHtml(c.to)}</div>
+  <div class="line">بابەت/ ${escapeHtml(rewardSubject())}</div>
+  <div class="body">${escapeHtml(text)}</div>
+  <table>
+    <thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت (دینار)</th><th>واژۆ</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="4">کۆی گشتی (${c.count} کارمەند)</td><td>${rewardFmt(c.total)}</td><td></td></tr></tfoot>
+  </table>
+  <div class="rewSign">
+    <div class="rewSignBox"><div class="ln">کارگێڕی</div></div>
+    <div class="rewSignBox"><div class="ln">ژمێریاری</div></div>
+    <div class="rewSignBox"><div class="ln">وردبین</div></div>
+    <div class="rewSignBox"><div class="ln">بەڕێوبەری گشتی</div></div>
+  </div>
+</body>
+</html>`;
+  const win = window.open('', '_blank');
+  if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
+  win.onload = doPrint;
+  setTimeout(doPrint, 350);
+}
+
 // ===== قەپان: فرۆشتن و سکراب =====
 let scaleKind = 'sale', scaleEditId = null;
 function isScaleDept(id){
@@ -2800,8 +3031,9 @@ function isScaleDept(id){
 }
 function updateScaleLinks(){
   const row = document.getElementById('scaleLinksRow');
-  if(!row) return;
-  row.style.display = (currentDeptId && isScaleDept(currentDeptId)) ? 'flex' : 'none';
+  if(row) row.style.display = (currentDeptId && isScaleDept(currentDeptId)) ? 'flex' : 'none';
+  const rr = document.getElementById('rollingLinksRow');
+  if(rr) rr.style.display = (currentDeptId && isRollingDept(currentDeptId)) ? 'flex' : 'none';
 }
 function scaleQuery(sql,args){
   const st = db.prepare(sql);
