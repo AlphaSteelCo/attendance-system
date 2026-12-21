@@ -1238,7 +1238,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <label style="font-size:12px;">بەروار<input type="date" id="rewardDate" class="scaleInp" oninput="rewardChanged()"></label>
       <label style="font-size:12px;">دراو<select id="rewardCurrency" class="scaleInp" onchange="rewardChanged()"><option value="IQD">دینار (د.ع)</option><option value="USD">دۆلار ($)</option></select></label>
       <label style="font-size:12px;grid-column:1 / -1;">بڕی پاداشت بۆ هەر کارمەندێک<input type="text" id="rewardAmount" inputmode="decimal" autocomplete="off" class="scaleInp" oninput="scaleTonsSanitize(this);rewardChanged()"></label>
-      <label style="font-size:12px;grid-column:1 / -1;">بۆ /<input type="text" id="rewardTo" class="scaleInp" oninput="rewardChanged()"></label>
+      <label style="font-size:12px;">بۆ /<input type="text" id="rewardTo" class="scaleInp" oninput="rewardChanged()"></label>
+      <label style="font-size:12px;">ژمارەی کتاب<input type="text" id="rewardBook" class="scaleInp" autocomplete="off" oninput="rewardChanged()"></label>
     </div>
     <div style="position:relative;margin-top:12px;">
       <div id="rewardPreview" style="background:#f6f6f6;border-radius:10px;padding:10px 10px 10px 44px;font-size:13px;line-height:1.8;"></div>
@@ -2112,6 +2113,9 @@ function ensureSchema(){
   if(!(rsInfo.length && rsInfo[0].values.some(v=>v[1]==='currency'))){
     db.run(`ALTER TABLE reward_settings ADD COLUMN currency TEXT DEFAULT 'IQD'`);
   }
+  if(!(rsInfo.length && rsInfo[0].values.some(v=>v[1]==='book_no'))){
+    db.run(`ALTER TABLE reward_settings ADD COLUMN book_no TEXT DEFAULT ''`);
+  }
   db.run(`CREATE TABLE IF NOT EXISTS reward_members (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, employee_id INTEGER NOT NULL)`);
   db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
@@ -2884,12 +2888,12 @@ function rewardFmt(n){ return (Number(n)||0).toLocaleString('en-US'); }
 function canEditReward(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
 function rewardShiftWord(){ return rewardKind==='night' ? 'شەو' : 'ڕۆژ'; }
 function rewardLoadSettings(){
-  const r = scaleQuery(`SELECT amount,rec_date,to_text,body,currency FROM reward_settings WHERE kind=?`,[rewardKind]);
+  const r = scaleQuery(`SELECT amount,rec_date,to_text,body,currency,book_no FROM reward_settings WHERE kind=?`,[rewardKind]);
   if(r.length){
     const body = (r[0][3]===REWARD_OLD_DEFAULT) ? REWARD_DEFAULT_BODY : r[0][3];
-    return {exists:true, amount:r[0][0], date:r[0][1], to:r[0][2], body, currency:r[0][4]||'IQD'};
+    return {exists:true, amount:r[0][0], date:r[0][1], to:r[0][2], body, currency:r[0][4]||'IQD', book:r[0][5]||''};
   }
-  return {exists:false, amount:10000, date:scaleTodayStr(), to:'بەشی ژمێریاری', body:REWARD_DEFAULT_BODY, currency:'IQD'};
+  return {exists:false, amount:10000, date:scaleTodayStr(), to:'بەشی ژمێریاری', body:REWARD_DEFAULT_BODY, currency:'IQD', book:''};
 }
 function rewardMembers(){
   return scaleQuery(`SELECT m.id,e.id,e.name,e.emp_code,e.shift_type FROM reward_members m JOIN employees e ON e.id=m.employee_id WHERE m.kind=? ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[rewardKind]);
@@ -2898,11 +2902,12 @@ function rewardCurrent(){
   const amount = parseFloat(scaleNormalizeNum(document.getElementById('rewardAmount').value)) || 0;
   const date = document.getElementById('rewardDate').value || scaleTodayStr();
   const to = document.getElementById('rewardTo').value;
+  const book = document.getElementById('rewardBook').value.trim();
   const body = document.getElementById('rewardBody').value;
   const cur = rewardCur(document.getElementById('rewardCurrency').value);
   const members = rewardMembers();
   const count = members.length, total = count*amount;
-  return {amount,date,to,body,members,count,total,cur};
+  return {amount,date,to,book,body,members,count,total,cur};
 }
 function rewardFillText(c){
   const dateTxt = String(c.date).replace(/-/g,'/');
@@ -2920,7 +2925,7 @@ function rewardSubject(){ return rewardKind==='night' ? 'پاداشت — 🌙 �
 function rewardSaveNow(){
   if(!canEditReward()) return;
   const c = rewardCurrent();
-  db.run(`INSERT OR REPLACE INTO reward_settings (kind,amount,rec_date,to_text,body,currency) VALUES (?,?,?,?,?,?)`,[rewardKind,c.amount,c.date,c.to,c.body,c.cur.code]);
+  db.run(`INSERT OR REPLACE INTO reward_settings (kind,amount,rec_date,to_text,body,currency,book_no) VALUES (?,?,?,?,?,?,?)`,[rewardKind,c.amount,c.date,c.to,c.body,c.cur.code,c.book]);
   persistLocal();
   debouncedSync();
 }
@@ -2938,12 +2943,13 @@ function openRewardModal(kind){
   document.getElementById('rewardAmount').value = String(st.amount);
   document.getElementById('rewardCurrency').value = st.currency;
   document.getElementById('rewardTo').value = st.to;
+  document.getElementById('rewardBook').value = st.book;
   document.getElementById('rewardBody').value = st.body;
   const edit = canEditReward();
   const pw = document.getElementById('rewardPrintWrap');
   if(pw) pw.style.display = (currentUser && currentUser.role==='admin') ? '' : 'none';
   document.querySelectorAll('#rewardModal .rewardEditOnly').forEach(el=>{ el.style.display = edit ? '' : 'none'; });
-  ['rewardDate','rewardCurrency','rewardAmount','rewardTo','rewardBody'].forEach(id=>{ document.getElementById(id).disabled = !edit; });
+  ['rewardDate','rewardCurrency','rewardAmount','rewardTo','rewardBook','rewardBody'].forEach(id=>{ document.getElementById(id).disabled = !edit; });
   // یەکەم جار: کارمەندانی ئەو شەفتە بە خۆکار زیاد دەکرێن
   if(!st.exists && edit){
     const sh = rewardShiftWord();
@@ -3024,6 +3030,9 @@ function rewardPrint(){
   *{ box-sizing:border-box; }
   body{ font-family:'Segoe UI', Tahoma, Arial, sans-serif; padding:28px; color:#1a1a1a; }
   .line{ font-size:15px; font-weight:700; margin:4px 0; }
+  .topRow{ display:flex; justify-content:space-between; gap:12px; font-size:14px; font-weight:700; margin-bottom:10px; }
+  .ttl{ text-align:center; font-size:30px; font-weight:800; margin:16px 0 4px; }
+  .subj{ text-align:center; font-size:15px; font-weight:600; color:#333; margin-bottom:10px; }
   .body{ margin:16px 0; font-size:14.5px; line-height:2; text-align:justify; }
   table{ width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
   th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
@@ -3039,8 +3048,10 @@ function rewardPrint(){
 </style>
 </head>
 <body>
+  <div class="topRow"><span>ژمارە/ ${c.book ? escapeHtml(c.book) : '..............'}</span><span>بەروار/ ${escapeHtml(String(c.date).replace(/-/g,'/'))}</span></div>
   <div class="line">بۆ/ ${escapeHtml(c.to)}</div>
-  <div class="line">بابەت/ ${escapeHtml(rewardSubject())}</div>
+  <div class="ttl">پاداشتی کارمەندان</div>
+  <div class="subj">بابەت/ ${escapeHtml(rewardSubject())}</div>
   <div class="body">${escapeHtml(text)}</div>
   <table>
     <thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت (${c.cur.word})</th><th>واژۆ</th></tr></thead>
