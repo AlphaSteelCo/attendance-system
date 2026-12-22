@@ -1271,7 +1271,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="closeX" onclick="closeModal('rewardBodyModal')">✕</button>
     </div>
     <textarea id="rewardBody" rows="9" class="scaleInp" style="resize:vertical;line-height:1.8;" oninput="rewardChanged()"></textarea>
-    <div class="muted" style="font-size:11px;margin-top:4px;">خۆکار دەنووسرێن: <b dir="ltr">{count}</b> ژمارەی کارمەند • <b dir="ltr">{shift}</b> شەفت • <b dir="ltr">{amount}</b> بڕ • <b dir="ltr">{date}</b> بەروار • <b dir="ltr">{total}</b> کۆی گشتی • <b dir="ltr">{totalWords}</b> کۆی گشتی بە نووسین • <b dir="ltr">{currency}</b> دینار/دۆلار • <b dir="ltr">{currencyShort}</b> د.ع/$</div>
+    <div class="muted" style="font-size:11px;margin-top:4px;">خۆکار دەنووسرێن: <b dir="ltr">{count}</b> ژمارەی کارمەند • <b dir="ltr">{shift}</b> شەفت • <b dir="ltr">{amount}</b> بڕ • <b dir="ltr">{date}</b> بەروار • <b dir="ltr">{total}</b> کۆی گشتی • <b dir="ltr">{totalWords}</b> کۆی گشتی بە نووسین • <b dir="ltr">{currency}</b> دینار/دۆلار • <b dir="ltr">{currencyShort}</b> د.ع/$<br>بۆ بۆڵدکردنی دەق: لە نێوان <b dir="ltr">**</b> بینووسە، بۆ نموونە <b dir="ltr">**دەقی بۆڵد**</b></div>
     <div style="display:flex;gap:8px;margin-top:12px;">
       <button class="btn btn-outline" style="flex:1;" onclick="rewardResetBody()">↺ دەقی بنەڕەتی</button>
       <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="closeModal('rewardBodyModal')">تەواو</button>
@@ -2856,7 +2856,10 @@ function waReminderBtnHtml(deptId){
 // ===== ڕۆڵینگ میل: پاداشت =====
 var rewardKind = 'day', rewardSaveTimer = null;
 const REWARD_OLD_DEFAULT = 'بە بڕیاری بەڕێز بەڕێوەبەری گشتی بڕیاردرا بە پاداشت کردنی سەرجەم ئەم ناوانەی کە لای خوارەوە ئاماژەی پێدراوە کە ({count}) کارمەند لە شەفتی {shift} / ڕۆلینگ میل کاردەکەن کە هەستاون بە بەرزکردنەوەی بەرهەمهێنانی شیش، بە بڕی ({amount}) دینار بۆ هەر کارمەندێک، بۆ (1) ڕۆژ لە بەرواری ({date})، کۆی گشتی پارەی خەرجکراو دەکاتە ({total}) د.ع تەنها {totalWords}.';
-const REWARD_DEFAULT_BODY = REWARD_OLD_DEFAULT.replace('({amount}) دینار','({amount}) {currency}').replace('({total}) د.ع','({total}) {currencyShort}');
+const REWARD_PREV_DEFAULT = REWARD_OLD_DEFAULT.replace('({amount}) دینار','({amount}) {currency}').replace('({total}) د.ع','({total}) {currencyShort}');
+const REWARD_DEFAULT_BODY = REWARD_PREV_DEFAULT.replace('کۆی گشتی پارەی خەرجکراو دەکاتە ({total}) {currencyShort} تەنها {totalWords}.','**کۆی گشتی پارەی خەرجکراو دەکاتە ({total}) {currencyShort} تەنها {totalWords}.**');
+// **دەق** = بۆڵد لە ڕاپۆرتدا
+function rewardRichHtml(t){ return escapeHtml(String(t)).replace(/\*\*([\s\S]+?)\*\*/g,'<strong>$1</strong>'); }
 function rewardCur(code){ return code==='USD' ? {code:'USD',word:'دۆلار',short:'$'} : {code:'IQD',word:'دینار',short:'د.ع'}; }
 function isRollingDept(id){
   if(!id || !db) return false;
@@ -2896,7 +2899,7 @@ function rewardShiftWord(){ return rewardKind==='night' ? 'شەو' : 'ڕۆژ'; }
 function rewardLoadSettings(){
   const r = scaleQuery(`SELECT amount,rec_date,to_text,body,currency,book_no FROM reward_settings WHERE kind=?`,[rewardKind]);
   if(r.length){
-    const body = (r[0][3]===REWARD_OLD_DEFAULT) ? REWARD_DEFAULT_BODY : r[0][3];
+    const body = (r[0][3]===REWARD_OLD_DEFAULT || r[0][3]===REWARD_PREV_DEFAULT) ? REWARD_DEFAULT_BODY : r[0][3];
     return {exists:true, amount:r[0][0], date:r[0][1], to:r[0][2], body, currency:r[0][4]||'IQD', book:r[0][5]||''};
   }
   return {exists:false, amount:10000, date:scaleTodayStr(), to:'بەشی ژمێریاری', body:REWARD_DEFAULT_BODY, currency:'IQD', book:''};
@@ -2986,7 +2989,7 @@ function openRewardModal(kind){
 function rewardRender(refreshSelect){
   const c = rewardCurrent();
   const edit = canEditReward();
-  document.getElementById('rewardPreview').textContent = rewardFillText(c);
+  document.getElementById('rewardPreview').innerHTML = rewardRichHtml(rewardFillText(c));
   document.getElementById('rewardMembersTitle').textContent = `👥 کارمەندان (${c.count})`;
   const rows = c.members.map(([mid,eid,name,code,shift],i)=>`<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(name)}</td><td>${escapeHtml(code||'')}</td><td>${escapeHtml(shift||'')}</td><td>${rewardFmt(c.amount)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="rewardRemoveMember(${mid})">🗑️</button></td>`:''}</tr>`).join('');
   document.getElementById('rewardTable').innerHTML = `<thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت (${c.cur.word})</th>${edit?'<th></th>':''}</tr></thead><tbody>${rows || `<tr><td colspan="${edit?6:5}" class="muted">هیچ کارمەندێک نییە</td></tr>`}</tbody>`;
@@ -3055,6 +3058,7 @@ function rewardPrint(){
   .topRow{ display:flex; justify-content:space-between; gap:12px; font-size:14px; font-weight:700; margin-bottom:10px; }
   .ttl{ text-align:center; font-size:30px; font-weight:800; margin:16px 0 4px; }
   .subj{ text-align:center; font-size:15px; font-weight:600; color:#333; margin-bottom:10px; }
+  .body strong{ font-weight:800; }
   .body{ margin:16px 0; font-size:14.5px; line-height:2; text-align:justify; }
   table{ width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
   th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
@@ -3076,7 +3080,7 @@ function rewardPrint(){
   <div class="line">بۆ/ ${escapeHtml(c.to)}</div>
   <div class="ttl">پاداشتی کارمەندان</div>
   <div class="subj">بابەت/ ${escapeHtml(rewardSubject())}</div>
-  <div class="body">${escapeHtml(text)}</div>
+  <div class="body">${rewardRichHtml(text)}</div>
   <table>
     <thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت (${c.cur.word})</th><th>واژۆ</th></tr></thead>
     <tbody>${rows}</tbody>
