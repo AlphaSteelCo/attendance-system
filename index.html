@@ -3365,6 +3365,34 @@ function deleteScaleRecord(id){
   renderScale();
 }
 
+// ===== هەڵبژێرەری بەروار بە شێوەی dd/mm/yyyy (بۆ قەپان، بەرهەم و پاداشت) =====
+(function(){
+  function dmyText(v){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v||''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; }
+  function wrap(id){
+    const el = document.getElementById(id);
+    if(!el || el.dataset.dmy) return;
+    el.dataset.dmy = '1';
+    const w = document.createElement('div');
+    w.style.cssText = 'position:relative;flex:1 1 0;min-width:0;width:100%;';
+    const show = document.createElement('input');
+    show.type = 'text'; show.readOnly = true; show.className = 'scaleInp'; show.placeholder = 'dd/mm/yyyy';
+    show.style.cursor = 'pointer'; show.tabIndex = -1;
+    el.parentNode.insertBefore(w, el);
+    w.appendChild(show); w.appendChild(el);
+    el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;z-index:2;font-size:16px;';
+    const sync = ()=>{ show.value = dmyText(el.value); show.disabled = el.disabled; el.style.pointerEvents = el.disabled ? 'none' : ''; };
+    const proto = Object.getPrototypeOf(el);
+    const vd = Object.getOwnPropertyDescriptor(proto,'value'), dd = Object.getOwnPropertyDescriptor(proto,'disabled');
+    Object.defineProperty(el,'value',{configurable:true, get(){ return vd.get.call(el); }, set(v){ vd.set.call(el,v); sync(); }});
+    Object.defineProperty(el,'disabled',{configurable:true, get(){ return dd.get.call(el); }, set(v){ dd.set.call(el,v); sync(); }});
+    el.addEventListener('input', sync); el.addEventListener('change', sync);
+    el.addEventListener('click', ()=>{ try{ if(!el.disabled && el.showPicker) el.showPicker(); }catch(e){} });
+    sync();
+  }
+  function init(){ ['scaleDate','scaleViewDate','prodDate','rewardDate'].forEach(wrap); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
 // ===== پانێلی بەڕێوەبەر =====
 function renderManagerPanel(){
   const panel = document.getElementById('managerPanel');
