@@ -950,7 +950,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 <div id="app">
   <header class="topbar">
     <div class="who">
-      <div style="display:flex;align-items:center;flex-wrap:wrap;"><b id="whoName">-</b></div>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;"><b id="whoName">-</b><button type="button" id="rollingProdBtnHeader" title="بەرهەمی ڕۆژانە" onclick="openProdModal()" style="display:none;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.15);color:inherit;border-radius:50%;width:26px;height:26px;padding:0;font-size:13px;cursor:pointer;line-height:1;">📈</button></div>
       <span id="whoRole">-</span>
     </div>
     <div class="actions">
@@ -1017,6 +1017,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
           </button>
           <div id="deptPickerDropdown" class="deptPickerDropdown" style="display:none;"></div>
         </div>
+        <button class="btn btn-outline btn-sm" id="rollingProdBtnPicker" title="بەرهەمی ڕۆژانە" style="display:none;font-size:17px;padding:4px 10px;" onclick="openProdModal()">📈</button>
         <button class="btn btn-outline btn-sm" id="manageDeptsBtn" onclick="openManageDepts()">🏭 بەڕێوەبردنی بەشەکان</button>
       </div>
     </div>
@@ -1230,6 +1231,29 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 </div>
 
 <!-- ===== All Departments Modal (admin) ===== -->
+<div class="overlay" id="prodModal">
+  <div class="modal scaleModalBox" style="max-width:680px;">
+    <div class="modalHead">
+      <h3>📈 بەرهەمی ڕۆژانە — ڕۆڵینگ میل</h3>
+      <button class="closeX" onclick="closeModal('prodModal')">✕</button>
+    </div>
+    <div id="prodFormWrap" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box;">
+      <label style="font-size:12px;">بەروار<input type="date" id="prodDate" class="scaleInp"></label>
+      <label style="font-size:12px;">شەفت<select id="prodShift" class="scaleInp"><option value="ڕۆژ">☀️ ڕۆژ</option><option value="شەو">🌙 شەو</option></select></label>
+      <label style="font-size:12px;grid-column:1 / -1;">کۆی بەندڵی ئەم شەفتە<input type="text" id="prodBundles" inputmode="decimal" autocomplete="off" placeholder="کۆی بەندڵ" class="scaleInp" oninput="scaleTonsSanitize(this)"></label>
+      <label style="font-size:12px;grid-column:1 / -1;">نۆت<input type="text" id="prodNote" autocomplete="off" placeholder="نۆت (ئارەزوومەندانە)" class="scaleInp"></label>
+      <button class="btn" id="prodSaveBtn" style="background:var(--ink);color:#fff;" onclick="saveProd()">➕ زیادکردن</button>
+      <button class="btn btn-outline" id="prodCancelBtn" style="display:none;" onclick="cancelProdEdit()">هەڵوەشاندنەوە</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
+      <b style="font-size:13px;">📅 مانگ:</b>
+      <input type="month" id="prodMonth" onchange="renderProd()" class="scaleInp" style="width:auto;flex:1;min-width:0;padding:6px 8px;">
+    </div>
+    <div id="prodTotals" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>
+    <div style="overflow-x:auto;"><table class="dsTable" id="prodTable"></table></div>
+  </div>
+</div>
+
 <div class="overlay" id="rewardModal">
   <div class="modal scaleModalBox" style="max-width:680px;">
     <div class="modalHead">
@@ -2122,6 +2146,7 @@ function ensureSchema(){
   if(!(rsInfo.length && rsInfo[0].values.some(v=>v[1]==='book_no'))){
     db.run(`ALTER TABLE reward_settings ADD COLUMN book_no TEXT DEFAULT ''`);
   }
+  db.run(`CREATE TABLE IF NOT EXISTS rolling_production (id INTEGER PRIMARY KEY AUTOINCREMENT, rec_date TEXT NOT NULL, shift TEXT NOT NULL, bundles REAL NOT NULL, note TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS reward_members (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, employee_id INTEGER NOT NULL)`);
   db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
@@ -2853,6 +2878,93 @@ function waReminderBtnHtml(deptId){
   return `<button class="waRemindBtn" onclick="event.stopPropagation();sendDeptReminderWhatsApp(${deptId})">📤 ناردنی بیرخستنەوە بە واتساپ</button>`;
 }
 
+// ===== ڕۆڵینگ میل: بەرهەمی ڕۆژانە =====
+var prodEditId = null;
+function canEditProd(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
+function openProdModal(){
+  prodEditId = null;
+  document.getElementById('prodDate').value = scaleTodayStr();
+  document.getElementById('prodShift').value = 'ڕۆژ';
+  document.getElementById('prodBundles').value = '';
+  document.getElementById('prodNote').value = '';
+  document.getElementById('prodMonth').value = scaleTodayStr().slice(0,7);
+  document.getElementById('prodFormWrap').style.display = canEditProd() ? 'grid' : 'none';
+  cancelProdEdit();
+  renderProd();
+  openModal('prodModal');
+}
+function renderProd(){
+  if(!db) return;
+  const ym = document.getElementById('prodMonth').value || scaleTodayStr().slice(0,7);
+  const q = scaleQuery;
+  const rows = q(`SELECT id,rec_date,shift,bundles,COALESCE(note,'') FROM rolling_production WHERE substr(rec_date,1,7)=? ORDER BY rec_date DESC, CASE shift WHEN 'شەو' THEN 0 ELSE 1 END, id DESC`,[ym]);
+  const sum = (sql,a)=>q(sql,a)[0][0] || 0;
+  const monthTotal = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=?`,[ym]);
+  const dayShift = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=? AND shift='ڕۆژ'`,[ym]);
+  const nightShift = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=? AND shift='شەو'`,[ym]);
+  const today = scaleTodayStr();
+  const todayTotal = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=?`,[today]);
+  const box = (bg,label,n)=>`<div style="flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:19px;">${fmtTons(n)}</b></div>`;
+  document.getElementById('prodTotals').innerHTML =
+    box('#e8f5e9','کۆی ئەمڕۆ',todayTotal)+box('#e3f2fd','کۆی گشتی مانگ',monthTotal)+box('#fff8e1','☀️ شەفتی ڕۆژ (مانگ)',dayShift)+box('#ede7f6','🌙 شەفتی شەو (مانگ)',nightShift);
+  const edit = canEditProd();
+  const trs = rows.map(([id,d,sh,b,n])=>`<tr><td>${escapeHtml(d)}</td><td>${sh==='شەو'?'🌙 شەو':'☀️ ڕۆژ'}</td><td><b>${fmtTons(b)}</b></td><td style="text-align:right;font-size:11.5px;">${escapeHtml(n)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editProd(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteProd(${id})">🗑️</button></td>`:''}</tr>`).join('');
+  document.getElementById('prodTable').innerHTML =
+    `<thead><tr><th>بەروار</th><th>شەفت</th><th>کۆی بەندڵ</th><th>نۆت</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(monthTotal)}</td><td></td>${edit?'<td></td>':''}</tr></tfoot>`:''}`;
+}
+function saveProd(){
+  if(!canEditProd()){ showToast('🔒 دەسەڵاتت نییە'); return; }
+  const date = document.getElementById('prodDate').value;
+  const shift = document.getElementById('prodShift').value;
+  const b = parseFloat(scaleNormalizeNum(document.getElementById('prodBundles').value));
+  const note = document.getElementById('prodNote').value.trim();
+  if(!date){ showToast('بەروار هەڵبژێرە'); return; }
+  if(isNaN(b) || b<0){ showToast('کۆی بەندڵ بنووسە'); return; }
+  if(prodEditId){
+    db.run(`UPDATE rolling_production SET rec_date=?, shift=?, bundles=?, note=? WHERE id=?`,[date,shift,b,note||null,prodEditId]);
+    bumpDeptChange(currentDeptId,'Edit','بەرهەمی ڕۆژانە',`${date} ${shift}: ${fmtTons(b)}`);
+  }else{
+    db.run(`INSERT INTO rolling_production (rec_date,shift,bundles,note,created_at) VALUES (?,?,?,?,?)`,[date,shift,b,note||null,new Date().toISOString()]);
+    bumpDeptChange(currentDeptId,'New','بەرهەمی ڕۆژانە',`${date} ${shift}: ${fmtTons(b)}`);
+  }
+  persistLocal();
+  debouncedSync();
+  cancelProdEdit();
+  document.getElementById('prodBundles').value = '';
+  document.getElementById('prodNote').value = '';
+  document.getElementById('prodMonth').value = date.slice(0,7);
+  renderProd();
+  showToast('پاشەکەوت کرا ✓');
+}
+function editProd(id){
+  if(!canEditProd()) return;
+  const r = scaleQuery(`SELECT rec_date,shift,bundles,COALESCE(note,'') FROM rolling_production WHERE id=?`,[id]);
+  if(!r.length) return;
+  const [d,sh,b,n] = r[0];
+  prodEditId = id;
+  document.getElementById('prodDate').value = d;
+  document.getElementById('prodShift').value = sh;
+  document.getElementById('prodBundles').value = String(b);
+  document.getElementById('prodNote').value = n;
+  document.getElementById('prodSaveBtn').textContent = '💾 پاشەکەوتکردنی دەستکاری';
+  document.getElementById('prodCancelBtn').style.display = '';
+}
+function cancelProdEdit(){
+  prodEditId = null;
+  const b = document.getElementById('prodSaveBtn'); if(b) b.textContent = '➕ زیادکردن';
+  const c = document.getElementById('prodCancelBtn'); if(c) c.style.display = 'none';
+}
+function deleteProd(id){
+  if(!canEditProd()) return;
+  if(!confirm('دڵنیایت لە سڕینەوەی ئەم تۆمارە؟')) return;
+  db.run(`DELETE FROM rolling_production WHERE id=?`,[id]);
+  bumpDeptChange(currentDeptId,'Del','بەرهەمی ڕۆژانە','');
+  persistLocal();
+  debouncedSync();
+  cancelProdEdit();
+  renderProd();
+}
+
 // ===== ڕۆڵینگ میل: پاداشت =====
 var rewardKind = 'day', rewardSaveTimer = null;
 const REWARD_OLD_DEFAULT = 'بە بڕیاری بەڕێز بەڕێوەبەری گشتی بڕیاردرا بە پاداشت کردنی سەرجەم ئەم ناوانەی کە لای خوارەوە ئاماژەی پێدراوە کە ({count}) کارمەند لە شەفتی {shift} / ڕۆلینگ میل کاردەکەن کە هەستاون بە بەرزکردنەوەی بەرهەمهێنانی شیش، بە بڕی ({amount}) دینار بۆ هەر کارمەندێک، بۆ (1) ڕۆژ لە بەرواری ({date})، کۆی گشتی پارەی خەرجکراو دەکاتە ({total}) د.ع تەنها {totalWords}.';
@@ -3118,7 +3230,13 @@ function updateScaleLinks(){
   const row = document.getElementById('scaleLinksRow');
   if(row) row.style.display = (currentDeptId && isScaleDept(currentDeptId)) ? 'flex' : 'none';
   const rr = document.getElementById('rollingLinksRow');
-  if(rr) rr.style.display = (currentDeptId && isRollingDept(currentDeptId)) ? 'flex' : 'none';
+  const isRoll = !!(currentDeptId && isRollingDept(currentDeptId));
+  if(rr) rr.style.display = isRoll ? 'flex' : 'none';
+  const isDeptRole = !!(currentUser && currentUser.role!=='admin' && currentUser.role!=='limited_admin');
+  const pb = document.getElementById('rollingProdBtnPicker');
+  if(pb) pb.style.display = (isRoll && !isDeptRole) ? '' : 'none';
+  const hb = document.getElementById('rollingProdBtnHeader');
+  if(hb) hb.style.display = (isRoll && isDeptRole) ? '' : 'none';
 }
 function scaleQuery(sql,args){
   const st = db.prepare(sql);
