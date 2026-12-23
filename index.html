@@ -983,7 +983,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 
     <!-- بەڕێوەبەر: کۆی کرێکاران + نۆتی ئاگاداری -->
     <div class="card" id="managerPanel" style="display:none;">
-      <div class="sectionTitle" style="margin-top:0;">⚖️ قەپان</div>
+      <div class="sectionTitle" style="margin-top:0;">📈 بەرهەم</div>
+      <div id="managerProd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;"></div>
+      <div class="sectionTitle" style="margin-top:16px;">⚖️ قەپان</div>
       <div id="managerScaleCards" style="display:flex;gap:8px;margin-bottom:6px;"></div>
       <div class="sectionTitle" id="managerTotalsTitle" style="margin-top:16px;">👷 کۆی گشتی کرێکاران</div>
       <div id="managerTotals"></div>
@@ -2911,7 +2913,7 @@ function renderProd(){
   document.getElementById('prodTotals').innerHTML =
     box('#e8f5e9','کۆی ئەمڕۆ',todayTotal)+box('#e3f2fd','کۆی گشتی مانگ',monthTotal)+box('#fff8e1','☀️ شەفتی ڕۆژ (مانگ)',dayShift)+box('#ede7f6','🌙 شەفتی شەو (مانگ)',nightShift);
   const edit = canEditProd();
-  const trs = rows.map(([id,d,sh,b,n])=>`<tr><td>${escapeHtml(d)}</td><td>${sh==='شەو'?'🌙 شەو':'☀️ ڕۆژ'}</td><td><b>${fmtTons(b)}</b></td><td style="text-align:right;font-size:11.5px;">${escapeHtml(n)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editProd(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteProd(${id})">🗑️</button></td>`:''}</tr>`).join('');
+  const trs = rows.map(([id,d,sh,b,n])=>`<tr><td>${escapeHtml(currentUser&&currentUser.managerView?dmy(d):d)}</td><td>${sh==='شەو'?'🌙 شەو':'☀️ ڕۆژ'}</td><td><b>${fmtTons(b)}</b></td><td style="text-align:right;font-size:11.5px;">${escapeHtml(n)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editProd(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteProd(${id})">🗑️</button></td>`:''}</tr>`).join('');
   document.getElementById('prodTable').innerHTML =
     `<thead><tr><th>بەروار</th><th>شەفت</th><th>کۆی بەندڵ</th><th>نۆت</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(monthTotal)}</td><td></td>${edit?'<td></td>':''}</tr></tfoot>`:''}`;
 }
@@ -3291,10 +3293,10 @@ function renderScale(){
   const isToday = viewDate===scaleTodayStr();
   const mName = KURDISH_MONTHS[parseInt(ym.slice(5,7),10)-1] || '';
   document.getElementById('scaleTotals').innerHTML =
-    `<div style="flex:1;background:#e8f5e9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">${isToday ? 'کۆی تەنی ئەمڕۆ' : 'کۆی تەنی '+escapeHtml(viewDate)}</div><b style="font-size:18px;">${fmtTons(dayTotal)}</b></div>`+
+    `<div style="flex:1;background:#e8f5e9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">${isToday ? 'کۆی تەنی ئەمڕۆ' : 'کۆی تەنی '+escapeHtml(currentUser&&currentUser.managerView?dmy(viewDate):viewDate)}</div><b style="font-size:18px;">${fmtTons(dayTotal)}</b></div>`+
     `<div style="flex:1;background:#e3f2fd;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">کۆی تەنی مانگی ${escapeHtml(mName)}</div><b style="font-size:18px;">${fmtTons(monthTotal)}</b></div>`;
   const edit = canEditScale();
-  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? (canEditScaleRecord(d) ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : '<td class="muted">🔒</td>') : ''}</tr>`).join('');
+  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(currentUser&&currentUser.managerView?dmy(d):d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? (canEditScaleRecord(d) ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : '<td class="muted">🔒</td>') : ''}</tr>`).join('');
   document.getElementById('scaleTable').innerHTML =
     `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th><th>${scalePartyLabel()}</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>`;
   const names = q(`SELECT DISTINCT customer FROM scale_records WHERE kind=? AND customer IS NOT NULL AND customer<>'' ORDER BY customer`,[scaleKind]);
@@ -3378,6 +3380,7 @@ function renderManagerPanel(){
   if(!isMgr || !db) return;
   renderManagerToday();
   renderManagerAlerts();
+  renderManagerProduction();
   renderManagerScaleCards();
   renderManagerTotals();
   renderManagerRewards();
@@ -3409,7 +3412,7 @@ function renderManagerToday(){
     else if(o.none>0){ st='⚠️'; managerTodayInfo.partial.push(`${o.name} (${o.none})`); }
     return `<tr class="mgrRow" onclick="goToDeptPage('daily',${o.id})"><td>${escapeHtml(o.name)}</td><td>${o.present}</td><td>${o.late}</td><td>${o.absent}</td><td>${st}</td></tr>`;
   }).join('');
-  document.getElementById('managerTodayTitle').innerHTML = `📅 ئەمڕۆ <span class="muted" style="font-size:12px;font-weight:400;">${uniFmt(rd.int)}</span>`;
+  document.getElementById('managerTodayTitle').innerHTML = `📅 ئەمڕۆ <span class="muted" style="font-size:12px;font-weight:400;">${String(rd.d).padStart(2,'0')}/${String(rd.m).padStart(2,'0')}/${rd.y}</span>`;
   // لیستی درەنگەکان
   const lr = db.exec(`SELECT e.id, e.name, e.dept_id, COALESCE(d.name,''), ea.start_time, COALESCE(ea.note,'') FROM employee_attendance ea JOIN employees e ON e.id=ea.employee_id LEFT JOIN departments d ON d.id=e.dept_id WHERE ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND ea.status='late' AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id AND (e.dept_since IS NULL OR e.dept_since<=${rd.int}) ORDER BY d.name, e.name`);
   const lateRows = (lr.length ? lr[0].values : []).filter(v=>!resign.includes(String(v[3]||'').trim().toLowerCase()));
@@ -3465,6 +3468,19 @@ function renderManagerScaleCards(){
   };
   box.innerHTML = one('sale','🚚 فرۆشتن') + one('scrap','♻️ سکراب');
 }
+// dd/mm/yyyy
+function dmy(t){ return String(t==null?'':t).replace(/(\d{4})[\/-](\d{2})[\/-](\d{2})/,'$3/$2/$1'); }
+function renderManagerProduction(){
+  const box = document.getElementById('managerProd');
+  if(!box || !db) return;
+  const today = scaleTodayStr(), ym = today.slice(0,7);
+  const sum = (sql,a)=>scaleQuery(sql,a)[0][0] || 0;
+  const dayT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='ڕۆژ'`,[today]);
+  const nightT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='شەو'`,[today]);
+  const monthT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=?`,[ym]);
+  const b = (bg,label,n)=>`<div onclick="openProdModal()" style="cursor:pointer;flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:20px;">${fmtTons(n)}</b></div>`;
+  box.innerHTML = b('#fff8e1','☀️ ڕۆژ (ئەمڕۆ)',dayT)+b('#ede7f6','🌙 شەو (ئەمڕۆ)',nightT)+b('#e8f5e9','کۆی گشتی ئەمڕۆ',dayT+nightT)+b('#e3f2fd','کۆی گشتی مانگ',monthT);
+}
 function renderManagerRewards(){
   const box = document.getElementById('managerRewards');
   if(!box || !db) return;
@@ -3475,7 +3491,7 @@ function renderManagerRewards(){
     const cnt = scaleQuery(`SELECT COUNT(*) FROM reward_members m JOIN employees e ON e.id=m.employee_id WHERE m.kind=?`,[kind])[0][0];
     const cur = rewardCur(r[0][2]);
     const total = (Number(r[0][0])||0) * cnt;
-    return `<tr><td>${label}</td><td>${escapeHtml(String(r[0][1]||'').replace(/-/g,'/'))}</td><td><b>${rewardFmt(total)} ${cur.word}</b></td></tr>`;
+    return `<tr><td>${label}</td><td>${escapeHtml(dmy(r[0][1]||''))}</td><td><b>${rewardFmt(total)} ${cur.word}</b></td></tr>`;
   }).join('');
   box.innerHTML = `<table class="dsTable"><thead><tr><th>شەفت</th><th>بەروار</th><th>بڕی پارە</th></tr></thead><tbody>${rows}</tbody></table><div class="muted" style="font-size:11.5px;margin-top:4px;">کۆتا پاداشتی تۆمارکراو بۆ هەر شەفتێک</div>`;
 }
@@ -3504,7 +3520,7 @@ function managerNotesHtml(isMgr){
   return nr[0].values.map(([id,text,at,author])=>{
     const who = author==='admin' ? ' • 👑 ئەدمین' : (author==='manager' ? ' • 👔 بەڕێوەبەر' : '');
     const btn = isMgr ? `<button class="mnSeen" onclick="dismissManagerNote(${id})">👁️ بینرا</button>` : `<button class="mnSeen" style="border-color:#e53935;color:#e53935;" onclick="dismissManagerNote(${id})">🗑️ سڕینەوە</button>`;
-    return `<div class="managerNote"><div class="mnText"><span class="mnTime">🕒 ${escapeHtml(at||'')}${who}</span>${escapeHtml(text)}</div>${btn}</div>`;
+    return `<div class="managerNote"><div class="mnText"><span class="mnTime">🕒 ${escapeHtml(isMgr ? dmy(at||'') : (at||''))}${who}</span>${escapeHtml(text)}</div>${btn}</div>`;
   }).join('');
 }
 function renderManagerNotes(isMgr){
