@@ -777,6 +777,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
+  .rollIcoBtn{width:38px;height:38px;padding:0;font-size:18px;border-radius:50%;line-height:1;}
   .scaleInp{font:inherit;font-size:16px;padding:9px;border:1.5px solid var(--line);border-radius:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:#fff;color:inherit;}
   .scaleModalBox{box-sizing:border-box;max-width:100%;overflow-x:hidden;}
   .scaleModalBox .dsTable{min-width:0;width:100%;font-size:12.5px;}
@@ -950,7 +951,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 <div id="app">
   <header class="topbar">
     <div class="who">
-      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;"><b id="whoName">-</b><button type="button" id="rollingProdBtnHeader" title="بەرهەمی ڕۆژانە" onclick="openProdModal()" style="display:none;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.15);color:inherit;border-radius:50%;width:26px;height:26px;padding:0;font-size:13px;cursor:pointer;line-height:1;">📈</button></div>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;"><b id="whoName">-</b></div>
       <span id="whoRole">-</span>
     </div>
     <div class="actions">
@@ -1017,7 +1018,6 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
           </button>
           <div id="deptPickerDropdown" class="deptPickerDropdown" style="display:none;"></div>
         </div>
-        <button class="btn btn-outline btn-sm" id="rollingProdBtnPicker" title="بەرهەمی ڕۆژانە" style="display:none;font-size:17px;padding:4px 10px;" onclick="openProdModal()">📈</button>
         <button class="btn btn-outline btn-sm" id="manageDeptsBtn" onclick="openManageDepts()">🏭 بەڕێوەبردنی بەشەکان</button>
       </div>
     </div>
@@ -1029,9 +1029,12 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
 
     <!-- ڕۆڵینگ میل: پاداشت -->
-    <div id="rollingLinksRow" style="display:none;gap:8px;margin-bottom:10px;">
-      <button class="btn btn-outline" style="flex:1;" onclick="openRewardModal('day')">☀️ پاداشتی شەفتی ڕۆژ</button>
-      <button class="btn btn-outline" style="flex:1;" onclick="openRewardModal('night')">🌙 پاداشتی شەفتی شەو</button>
+    <div id="rollingLinksRow" style="display:none;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <span class="muted" style="font-size:12.5px;font-weight:700;">پاداشت:</span>
+      <button class="btn btn-outline rollIcoBtn" title="پاداشتی شەفتی ڕۆژ" onclick="openRewardModal('day')">☀️</button>
+      <button class="btn btn-outline rollIcoBtn" title="پاداشتی شەفتی شەو" onclick="openRewardModal('night')">🌙</button>
+      <span class="muted" style="font-size:12.5px;font-weight:700;margin-right:10px;">بەرهەم:</span>
+      <button class="btn btn-outline rollIcoBtn" title="بەرهەمی ڕۆژانە" onclick="openProdModal()">📈</button>
     </div>
 
     <!-- Main view switcher -->
@@ -3232,11 +3235,6 @@ function updateScaleLinks(){
   const rr = document.getElementById('rollingLinksRow');
   const isRoll = !!(currentDeptId && isRollingDept(currentDeptId));
   if(rr) rr.style.display = isRoll ? 'flex' : 'none';
-  const isDeptRole = !!(currentUser && currentUser.role!=='admin' && currentUser.role!=='limited_admin');
-  const pb = document.getElementById('rollingProdBtnPicker');
-  if(pb) pb.style.display = (isRoll && !isDeptRole) ? '' : 'none';
-  const hb = document.getElementById('rollingProdBtnHeader');
-  if(hb) hb.style.display = (isRoll && isDeptRole) ? '' : 'none';
 }
 function scaleQuery(sql,args){
   const st = db.prepare(sql);
