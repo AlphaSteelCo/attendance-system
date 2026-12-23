@@ -777,6 +777,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
+  .scaleCust{color:#1d5fd1;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
   .prodCalGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px;}
   .prodCalHead{text-align:center;font-size:10.5px;font-weight:700;color:var(--muted);padding:2px 0;}
   .prodCalCell{min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:3px 2px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;}
@@ -1324,6 +1325,22 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="btn btn-outline" style="flex:1;" onclick="rewardResetBody()">↺ دەقی بنەڕەتی</button>
       <button class="btn" style="flex:1;background:var(--ink);color:#fff;" onclick="closeModal('rewardBodyModal')">تەواو</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="scaleCustModal">
+  <div class="modal scaleModalBox" style="max-width:520px;">
+    <div class="modalHead">
+      <h3 id="scaleCustTitle"></h3>
+      <button class="closeX" onclick="closeModal('scaleCustModal')">✕</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(-1)">›</button>
+      <b id="scaleCustMonthLbl" style="font-size:14px;"></b>
+      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(1)">‹</button>
+    </div>
+    <div id="scaleCustStats" style="display:flex;gap:8px;margin-bottom:10px;"></div>
+    <div style="overflow-x:auto;"><table class="dsTable" id="scaleCustTable"></table></div>
   </div>
 </div>
 
@@ -3309,6 +3326,33 @@ function openScaleModal(kind){
   renderScale();
   openModal('scaleModal');
 }
+var scaleCustName = '', scaleCustYm = '';
+function openScaleCust(name){
+  scaleCustName = String(name||'').trim();
+  const vd = document.getElementById('scaleViewDate').value || scaleTodayStr();
+  scaleCustYm = vd.slice(0,7);
+  renderScaleCust();
+  openModal('scaleCustModal');
+}
+function scaleCustMonth(delta){
+  let [y,m] = scaleCustYm.split('-').map(Number);
+  m += delta;
+  if(m<1){ m=12; y--; } else if(m>12){ m=1; y++; }
+  scaleCustYm = `${y}-${String(m).padStart(2,'0')}`;
+  renderScaleCust();
+}
+function renderScaleCust(){
+  const isScrap = scaleKind==='scrap';
+  document.getElementById('scaleCustTitle').textContent = (isScrap ? '♻️ فرۆشیار: ' : '🚚 کڕیار: ') + scaleCustName;
+  const [y,m] = scaleCustYm.split('-').map(Number);
+  document.getElementById('scaleCustMonthLbl').textContent = `${KURDISH_MONTHS[m-1]} ${y}`;
+  const rows = scaleQuery(`SELECT rec_date,SUM(tons) FROM scale_records WHERE kind=? AND customer=? AND substr(rec_date,1,7)=? GROUP BY rec_date ORDER BY rec_date`,[scaleKind,scaleCustName,scaleCustYm]);
+  const tons = rows.reduce((a,r)=>a+(r[1]||0),0);
+  const st = (bg,l,n)=>`<div style="flex:1;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${l}</div><b style="font-size:21px;">${n}</b></div>`;
+  document.getElementById('scaleCustStats').innerHTML = st('#fff8e1','کۆی ڕۆژ',rows.length)+st('#e8f5e9','کۆی تەن',fmtTons(tons));
+  document.getElementById('scaleCustTable').innerHTML =
+    `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th></tr></thead><tbody>${rows.map(([d,t],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(dmy(d))}</td><td><b>${fmtTons(t)}</b></td></tr>`).join('') || '<tr><td colspan="3" class="muted">هیچ تۆمارێک نییە لەم مانگەدا</td></tr>'}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(tons)}</td></tr></tfoot>`:''}`;
+}
 function scaleGoToday(){ document.getElementById('scaleViewDate').value = scaleTodayStr(); renderScale(); }
 function renderScale(){
   if(!db) return;
@@ -3324,7 +3368,7 @@ function renderScale(){
     `<div style="flex:1;background:#e8f5e9;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">${isToday ? 'کۆی تەنی ئەمڕۆ' : 'کۆی تەنی '+escapeHtml(currentUser&&currentUser.managerView?dmy(viewDate):viewDate)}</div><b style="font-size:18px;">${fmtTons(dayTotal)}</b></div>`+
     `<div style="flex:1;background:#e3f2fd;border-radius:12px;padding:10px;text-align:center;"><div style="font-size:12px;">کۆی تەنی مانگی ${escapeHtml(mName)}</div><b style="font-size:18px;">${fmtTons(monthTotal)}</b></div>`;
   const edit = canEditScale();
-  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(currentUser&&currentUser.managerView?dmy(d):d)}</td><td>${fmtTons(t)}</td><td>${escapeHtml(c||'')}</td>${edit ? (canEditScaleRecord(d) ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : '<td class="muted">🔒</td>') : ''}</tr>`).join('');
+  const trs = rows.map(([id,d,t,c],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(currentUser&&currentUser.managerView?dmy(d):d)}</td><td>${fmtTons(t)}</td><td class="scaleCust" data-n="${escapeHtml(c||'')}" onclick="openScaleCust(this.dataset.n)">${escapeHtml(c||'')}</td>${edit ? (canEditScaleRecord(d) ? `<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editScaleRecord(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteScaleRecord(${id})">🗑️</button></td>` : '<td class="muted">🔒</td>') : ''}</tr>`).join('');
   document.getElementById('scaleTable').innerHTML =
     `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th><th>${scalePartyLabel()}</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>`;
   const names = q(`SELECT DISTINCT customer FROM scale_records WHERE kind=? AND customer IS NOT NULL AND customer<>'' ORDER BY customer`,[scaleKind]);
@@ -3539,7 +3583,7 @@ function renderManagerProduction(){
   const nightT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='شەو'`,[sel]);
   const monthT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=?`,[ym]);
   const when = isToday ? 'ئەمڕۆ' : dmy(sel);
-  const b = (bg,label,n)=>`<div onclick="openProdModal()" style="cursor:pointer;flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:20px;">${fmtTons(n)}</b></div>`;
+  const b = (bg,label,n)=>`<div style="flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:20px;">${fmtTons(n)}</b></div>`;
   box.innerHTML = b('#fff8e1',`☀️ ڕۆژ (${when})`,dayT)+b('#ede7f6',`🌙 شەو (${when})`,nightT)+b('#e8f5e9',`کۆی گشتی ${isToday?'ئەمڕۆ':'ئەو ڕۆژە'}`,dayT+nightT)+b('#e3f2fd','کۆی گشتی مانگ',monthT);
 }
 function renderManagerRewards(){
