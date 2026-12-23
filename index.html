@@ -777,6 +777,16 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .managerView.managerDept #managerPanel{display:none !important;}
   #managerBackBar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
   .managerView.managerDept #managerBackBar{display:flex;}
+  .prodCalGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px;}
+  .prodCalHead{text-align:center;font-size:10.5px;font-weight:700;color:var(--muted);padding:2px 0;}
+  .prodCalCell{min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:3px 2px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;}
+  .prodCalCell b{font-size:12px;}
+  .prodCalCell span{font-size:10px;color:#1b6e36;font-weight:700;}
+  .prodCalCell.empty{border:none;background:transparent;cursor:default;}
+  .prodCalCell.fri{background:#eef8f0;}
+  .prodCalCell.today{border-color:#2f6fed;}
+  .prodCalCell.sel{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .prodCalCell.sel span{color:#fff;}
   .rollIcoBtn{width:38px;height:38px;padding:0;font-size:18px;border-radius:50%;line-height:1;}
   .scaleInp{font:inherit;font-size:16px;padding:9px;border:1.5px solid var(--line);border-radius:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:#fff;color:inherit;}
   .scaleModalBox{box-sizing:border-box;max-width:100%;overflow-x:hidden;}
@@ -983,7 +993,10 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
 
     <!-- بەڕێوەبەر: کۆی کرێکاران + نۆتی ئاگاداری -->
     <div class="card" id="managerPanel" style="display:none;">
-      <div class="sectionTitle" style="margin-top:0;">📈 بەرهەم</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+        <div class="sectionTitle" style="margin:0;">📈 بەرهەم</div>
+        <div style="width:150px;flex-shrink:0;"><input type="date" id="managerProdDate" class="scaleInp" onchange="renderManagerProduction()" style="padding:6px 8px;"></div>
+      </div>
       <div id="managerProd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;"></div>
       <div class="sectionTitle" style="margin-top:16px;">⚖️ قەپان</div>
       <div id="managerScaleCards" style="display:flex;gap:8px;margin-bottom:6px;"></div>
@@ -1254,6 +1267,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <b style="font-size:13px;">📅 مانگ:</b>
       <input type="month" id="prodMonth" onchange="renderProd()" class="scaleInp" style="width:auto;flex:1;min-width:0;padding:6px 8px;">
     </div>
+    <div id="prodCal"></div>
+    <div id="prodDayBox" style="margin-bottom:12px;"></div>
     <div id="prodTotals" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>
     <div style="overflow-x:auto;"><table class="dsTable" id="prodTable"></table></div>
   </div>
@@ -2884,7 +2899,7 @@ function waReminderBtnHtml(deptId){
 }
 
 // ===== ڕۆڵینگ میل: بەرهەمی ڕۆژانە =====
-var prodEditId = null;
+var prodEditId = null, prodSelDate = null;
 function canEditProd(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
 function openProdModal(){
   prodEditId = null;
@@ -2893,6 +2908,7 @@ function openProdModal(){
   document.getElementById('prodBundles').value = '';
   document.getElementById('prodNote').value = '';
   document.getElementById('prodMonth').value = scaleTodayStr().slice(0,7);
+  prodSelDate = scaleTodayStr();
   document.getElementById('prodFormWrap').style.display = canEditProd() ? 'grid' : 'none';
   cancelProdEdit();
   renderProd();
@@ -2901,6 +2917,8 @@ function openProdModal(){
 function renderProd(){
   if(!db) return;
   const ym = document.getElementById('prodMonth').value || scaleTodayStr().slice(0,7);
+  if(prodSelDate && prodSelDate.slice(0,7)!==ym) prodSelDate = null;
+  renderProdCalendar(ym);
   const q = scaleQuery;
   const rows = q(`SELECT id,rec_date,shift,bundles,COALESCE(note,'') FROM rolling_production WHERE substr(rec_date,1,7)=? ORDER BY rec_date DESC, CASE shift WHEN 'شەو' THEN 0 ELSE 1 END, id DESC`,[ym]);
   const sum = (sql,a)=>q(sql,a)[0][0] || 0;
@@ -2916,6 +2934,47 @@ function renderProd(){
   const trs = rows.map(([id,d,sh,b,n])=>`<tr><td>${escapeHtml(currentUser&&currentUser.managerView?dmy(d):d)}</td><td>${sh==='شەو'?'🌙 شەو':'☀️ ڕۆژ'}</td><td><b>${fmtTons(b)}</b></td><td style="text-align:right;font-size:11.5px;">${escapeHtml(n)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="editProd(${id})">✏️</button><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="deleteProd(${id})">🗑️</button></td>`:''}</tr>`).join('');
   document.getElementById('prodTable').innerHTML =
     `<thead><tr><th>بەروار</th><th>شەفت</th><th>کۆی بەندڵ</th><th>نۆت</th>${edit?'<th></th>':''}</tr></thead><tbody>${trs || `<tr><td colspan="${edit?5:4}" class="muted">هیچ تۆمارێک نییە</td></tr>`}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(monthTotal)}</td><td></td>${edit?'<td></td>':''}</tr></tfoot>`:''}`;
+}
+function renderProdCalendar(ym){
+  const cal = document.getElementById('prodCal');
+  if(!cal) return;
+  const [y,m] = ym.split('-').map(Number);
+  const daysIn = new Date(y,m,0).getDate();
+  const offset = (new Date(y,m-1,1).getDay()+1)%7; // هەفتە لە شەممەوە دەست پێدەکات
+  const per = {};
+  scaleQuery(`SELECT rec_date,shift,SUM(bundles) FROM rolling_production WHERE substr(rec_date,1,7)=? GROUP BY rec_date,shift`,[ym]).forEach(([d,sh,t])=>{
+    (per[d] = per[d] || {day:0,night:0})[sh==='شەو'?'night':'day'] += t;
+  });
+  const today = scaleTodayStr();
+  const heads = ['شەممە','یەک','دوو','سێ','چوار','پێنج','هەینی'].map(h=>`<div class="prodCalHead">${h}</div>`).join('');
+  let cells = '';
+  for(let i=0;i<offset;i++) cells += '<div class="prodCalCell empty"></div>';
+  for(let d=1; d<=daysIn; d++){
+    const ds = `${ym}-${String(d).padStart(2,'0')}`;
+    const t = per[ds] ? per[ds].day + per[ds].night : 0;
+    const col = (offset + d - 1) % 7;
+    cells += `<button type="button" class="prodCalCell${col===6?' fri':''}${ds===today?' today':''}${ds===prodSelDate?' sel':''}" onclick="prodSelectDay('${ds}')"><b>${d}</b>${t>0?`<span>${fmtTons(t)}</span>`:''}</button>`;
+  }
+  cal.innerHTML = `<div class="prodCalGrid">${heads}${cells}</div>`;
+  renderProdDayBox(per);
+}
+function renderProdDayBox(per){
+  const box = document.getElementById('prodDayBox');
+  if(!box) return;
+  if(!prodSelDate){ box.innerHTML = '<div class="muted" style="font-size:12.5px;">ڕۆژێک هەڵبژێرە بۆ بینینی بەرهەمی ئەو ڕۆژە</div>'; return; }
+  const ym = prodSelDate.slice(0,7);
+  if(!per){
+    per = {};
+    scaleQuery(`SELECT rec_date,shift,SUM(bundles) FROM rolling_production WHERE rec_date=? GROUP BY rec_date,shift`,[prodSelDate]).forEach(([d,sh,t])=>{ (per[d]=per[d]||{day:0,night:0})[sh==='شەو'?'night':'day'] += t; });
+  }
+  const v = per[prodSelDate] || {day:0,night:0};
+  const st = (bg,l,n)=>`<div style="flex:1;min-width:0;background:${bg};border-radius:12px;padding:8px 4px;text-align:center;"><div style="font-size:11.5px;">${l}</div><b style="font-size:18px;">${fmtTons(n)}</b></div>`;
+  box.innerHTML = `<div style="font-weight:800;font-size:13px;margin-bottom:6px;">📅 ${dmy(prodSelDate)}</div><div style="display:flex;gap:6px;">${st('#fff8e1','☀️ ڕۆژ',v.day)}${st('#ede7f6','🌙 شەو',v.night)}${st('#e8f5e9','کۆی ئەو ڕۆژە',v.day+v.night)}</div>`;
+}
+function prodSelectDay(ds){
+  prodSelDate = ds;
+  if(canEditProd() && !prodEditId){ const di = document.getElementById('prodDate'); if(di) di.value = ds; }
+  renderProd();
 }
 function saveProd(){
   if(!canEditProd()){ showToast('🔒 دەسەڵاتت نییە'); return; }
@@ -2938,6 +2997,7 @@ function saveProd(){
   document.getElementById('prodBundles').value = '';
   document.getElementById('prodNote').value = '';
   document.getElementById('prodMonth').value = date.slice(0,7);
+  prodSelDate = date;
   renderProd();
   showToast('پاشەکەوت کرا ✓');
 }
@@ -3389,7 +3449,7 @@ function deleteScaleRecord(id){
     el.addEventListener('click', ()=>{ try{ if(!el.disabled && el.showPicker) el.showPicker(); }catch(e){} });
     sync();
   }
-  function init(){ ['scaleDate','scaleViewDate','prodDate','rewardDate'].forEach(wrap); }
+  function init(){ ['scaleDate','scaleViewDate','prodDate','rewardDate','managerProdDate'].forEach(wrap); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 
@@ -3501,13 +3561,18 @@ function dmy(t){ return String(t==null?'':t).replace(/(\d{4})[\/-](\d{2})[\/-](\
 function renderManagerProduction(){
   const box = document.getElementById('managerProd');
   if(!box || !db) return;
-  const today = scaleTodayStr(), ym = today.slice(0,7);
+  const inp = document.getElementById('managerProdDate');
+  const todayStr = scaleTodayStr();
+  if(inp && !inp.value) inp.value = todayStr;
+  const sel = (inp && inp.value) || todayStr, ym = sel.slice(0,7);
+  const isToday = sel===todayStr;
   const sum = (sql,a)=>scaleQuery(sql,a)[0][0] || 0;
-  const dayT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='ڕۆژ'`,[today]);
-  const nightT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='شەو'`,[today]);
+  const dayT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='ڕۆژ'`,[sel]);
+  const nightT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE rec_date=? AND shift='شەو'`,[sel]);
   const monthT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=?`,[ym]);
+  const when = isToday ? 'ئەمڕۆ' : dmy(sel);
   const b = (bg,label,n)=>`<div onclick="openProdModal()" style="cursor:pointer;flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:20px;">${fmtTons(n)}</b></div>`;
-  box.innerHTML = b('#fff8e1','☀️ ڕۆژ (ئەمڕۆ)',dayT)+b('#ede7f6','🌙 شەو (ئەمڕۆ)',nightT)+b('#e8f5e9','کۆی گشتی ئەمڕۆ',dayT+nightT)+b('#e3f2fd','کۆی گشتی مانگ',monthT);
+  box.innerHTML = b('#fff8e1',`☀️ ڕۆژ (${when})`,dayT)+b('#ede7f6',`🌙 شەو (${when})`,nightT)+b('#e8f5e9',`کۆی گشتی ${isToday?'ئەمڕۆ':'ئەو ڕۆژە'}`,dayT+nightT)+b('#e3f2fd','کۆی گشتی مانگ',monthT);
 }
 function renderManagerRewards(){
   const box = document.getElementById('managerRewards');
