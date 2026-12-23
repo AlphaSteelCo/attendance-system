@@ -1341,6 +1341,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
     <div id="scaleCustStats" style="display:flex;gap:8px;margin-bottom:10px;"></div>
     <div style="overflow-x:auto;"><table class="dsTable" id="scaleCustTable"></table></div>
+    <div style="margin-top:12px;"><button class="btn" style="width:100%;background:var(--ink);color:#fff;" onclick="scaleCustPrint()">🖨️ پرێنت</button></div>
   </div>
 </div>
 
@@ -3352,6 +3353,52 @@ function renderScaleCust(){
   document.getElementById('scaleCustStats').innerHTML = st('#fff8e1','کۆی ڕۆژ',rows.length)+st('#e8f5e9','کۆی تەن',fmtTons(tons));
   document.getElementById('scaleCustTable').innerHTML =
     `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th></tr></thead><tbody>${rows.map(([d,t],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(dmy(d))}</td><td><b>${fmtTons(t)}</b></td></tr>`).join('') || '<tr><td colspan="3" class="muted">هیچ تۆمارێک نییە لەم مانگەدا</td></tr>'}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(tons)}</td></tr></tfoot>`:''}`;
+}
+function scaleCustPrint(){
+  const isScrap = scaleKind==='scrap';
+  const [y,m] = scaleCustYm.split('-').map(Number);
+  const rows = scaleQuery(`SELECT rec_date,SUM(tons) FROM scale_records WHERE kind=? AND customer=? AND substr(rec_date,1,7)=? GROUP BY rec_date ORDER BY rec_date`,[scaleKind,scaleCustName,scaleCustYm]);
+  const tons = rows.reduce((a,r)=>a+(r[1]||0),0);
+  const party = isScrap ? 'فرۆشیار' : 'کڕیار';
+  const kindLbl = isScrap ? '♻️ سکراب' : '🚚 فرۆشتن';
+  const trs = rows.map(([d,t],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(dmy(d))}</td><td>${fmtTons(t)}</td></tr>`).join('');
+  const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ckb">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(kindLbl)} - ${escapeHtml(scaleCustName)}</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ font-family:'Segoe UI', Tahoma, Arial, sans-serif; padding:28px; color:#1a1a1a; }
+  h1{ text-align:center; font-size:24px; margin:0 0 4px; }
+  .sub{ text-align:center; font-size:14px; color:#333; margin-bottom:14px; }
+  .meta{ display:flex; justify-content:space-between; gap:12px; font-size:14px; font-weight:700; margin:10px 0; }
+  table{ width:100%; border-collapse:collapse; margin-top:8px; font-size:13.5px; }
+  th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
+  th{ background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  tfoot{ display:table-row-group; }
+  tfoot td{ font-weight:800; background:#f5f5f5; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  tr{ page-break-inside:avoid; }
+  @media print{ body{ padding:8px; } }
+</style>
+</head>
+<body>
+  <h1>${escapeHtml(kindLbl)}</h1>
+  <div class="sub">${party}: <b>${escapeHtml(scaleCustName)}</b> — ${escapeHtml(KURDISH_MONTHS[m-1])} ${y}</div>
+  <div class="meta"><span>کۆی ڕۆژ: ${rows.length}</span><span>کۆی تەن: ${fmtTons(tons)}</span></div>
+  <table>
+    <thead><tr><th>#</th><th>بەروار</th><th>تەن</th></tr></thead>
+    <tbody>${trs || '<tr><td colspan="3">هیچ تۆمارێک نییە</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="2">کۆی گشتی</td><td>${fmtTons(tons)}</td></tr></tfoot>
+  </table>
+</body>
+</html>`;
+  const win = window.open('', '_blank');
+  if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
+  win.onload = doPrint;
+  setTimeout(doPrint, 350);
 }
 function scaleGoToday(){ document.getElementById('scaleViewDate').value = scaleTodayStr(); renderScale(); }
 function renderScale(){
