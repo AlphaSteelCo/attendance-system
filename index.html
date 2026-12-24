@@ -3690,7 +3690,14 @@ function renderManagerToday(){
   let newMonth = 0;
   try{
     const ym = `${rd.y}-${String(rd.m).padStart(2,'0')}`;
-    const nr = db.exec(`SELECT COUNT(DISTINCT h.employee_id) FROM employee_history h JOIN employees e ON e.id=h.employee_id WHERE h.event='created' AND substr(h.happened_at,1,7)='${ym}'`);
+    // ئەو کارمەندانەی گوازراونەتەوە و لە بەشی نوێدا دووبارە زیاد کراون (هەمان کۆد/ناو) وەک تازە ناژمێردرێن
+    const nr = db.exec(`SELECT COUNT(DISTINCT h.employee_id) FROM employee_history h JOIN employees e ON e.id=h.employee_id
+      WHERE h.event='created' AND substr(h.happened_at,1,7)='${ym}'
+      AND NOT EXISTS (SELECT 1 FROM employees o WHERE o.id<e.id AND (
+            (TRIM(COALESCE(e.emp_code,''))<>'' AND LOWER(TRIM(COALESCE(o.emp_code,'')))=LOWER(TRIM(e.emp_code)))
+            OR (TRIM(COALESCE(e.emp_code,''))='' AND TRIM(o.name)=TRIM(e.name))))
+      AND NOT EXISTS (SELECT 1 FROM employee_history p WHERE p.event='purge' AND p.id<h.id AND TRIM(p.new_value)=TRIM(e.name)
+            AND substr(p.happened_at,1,10) >= date(substr(h.happened_at,1,10),'-45 days'))`);
     newMonth = nr.length ? nr[0].values[0][0] : 0;
   }catch(e){}
   const stat = (bg,label,n,click)=>`<div ${click?`onclick="${click}" style="cursor:pointer;flex:1;`:'style="flex:1;'}background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}${click?' ▾':''}</div><b style="font-size:22px;">${n}</b></div>`;
@@ -5226,6 +5233,26 @@ function addEmployeeConfirm(){
   const shiftType = document.getElementById('newEmpShiftType').value;
   const hours = document.getElementById('newEmpHours').value.trim();
   if(!name){ showToast('ناوی کارمەند پێویستە'); return; }
+  // ئەگەر هەمان کۆد لە بەشێکی تر هەبێت: پێشنیاری گواستنەوە دەکەین نەک کارمەندی تازە
+  if(code){
+    const ex = scaleQuery(`SELECT e.id,e.name,e.dept_id,COALESCE(d.name,'') FROM employees e LEFT JOIN departments d ON d.id=e.dept_id WHERE LOWER(TRIM(e.emp_code))=LOWER(TRIM(?)) AND e.dept_id<>? LIMIT 1`,[code,targetDeptId]);
+    if(ex.length){
+      const [exId,exName,exDept,exDeptName] = ex[0];
+      if(confirm(`ئەم کۆدە («${code}») پێشتر هەیە بۆ «${exName}» لە بەشی «${exDeptName}».\n\nOK = ئەو کارمەندە بگوازرێتەوە بۆ ئەم بەشە (بە کارمەندی تازە هەژمار ناکرێت)\nCancel = وەک کارمەندی تازەی جیا زیاد بکرێت`)){
+        const sinceInt = startDateToInt((document.getElementById('newEmpStartDate')||{}).value, targetDeptId);
+        db.run(`UPDATE employees SET dept_id=?, shift_type=?, hours=?, dept_since=?, since_blank=1, prev_dept_id=? WHERE id=?`,[targetDeptId,shiftType,hours,sinceInt,exDept,exId]);
+        logEmpHistory(exId, 'moved', exDeptName, deptNameById(targetDeptId));
+        persistLocal();
+        bumpDeptChange(targetDeptId, 'Upd', 'کارمەند گوازرایەوە بۆ ئێرە', exName);
+        bumpDeptChange(exDept, 'Upd', 'کارمەند گوازرایەوە بۆ بەشێکی تر', exName);
+        closeModal('addEmployeeModal');
+        refreshAfterEmployeeChange();
+        debouncedSync();
+        showToast('کارمەند گوازرایەوە ✓');
+        return;
+      }
+    }
+  }
   db.run(`INSERT INTO employees (dept_id,name,emp_code,shift_type,hours,dept_since) VALUES (?,?,?,?,?,?)`,[targetDeptId,name,code,shiftType,hours,startDateToInt((document.getElementById('newEmpStartDate')||{}).value, targetDeptId)]);
   logEmpHistory(lastInsertedEmpId(), 'created', '', deptNameById(targetDeptId));
   persistLocal();
