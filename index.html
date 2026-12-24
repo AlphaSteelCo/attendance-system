@@ -788,6 +788,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .prodCalCell.today{border-color:#2f6fed;}
   .prodCalCell.sel{background:var(--ink);color:#fff;border-color:var(--ink);}
   .prodCalCell.sel span{color:#fff;}
+  .managerView #resignLinksRow{display:none !important;}
   .rollIcoBtn{width:38px;height:38px;padding:0;font-size:18px;border-radius:50%;line-height:1;}
   .scaleInp{font:inherit;font-size:16px;padding:9px;border:1.5px solid var(--line);border-radius:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:#fff;color:inherit;}
   .scaleModalBox{box-sizing:border-box;max-width:100%;overflow-x:hidden;}
@@ -1052,6 +1053,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="btn btn-outline rollIcoBtn" title="پاداشتی شەفتی شەو" onclick="openRewardModal('night')">🌙</button>
       <span class="muted" style="font-size:12.5px;font-weight:700;margin-right:10px;">بەرهەم:</span>
       <button class="btn btn-outline rollIcoBtn" title="بەرهەمی ڕۆژانە" onclick="openProdModal()">📈</button>
+    </div>
+
+    <!-- استیقالە: لینکی کارمەندی تازە -->
+    <div id="resignLinksRow" style="display:none;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <button class="btn btn-outline btn-sm" onclick="openNewEmpList()">🆕 کارمەندی تازەی ئەم مانگە</button>
     </div>
 
     <!-- Main view switcher -->
@@ -3347,6 +3353,16 @@ function updateScaleLinks(){
   const row = document.getElementById('scaleLinksRow');
   if(row) row.style.display = (currentDeptId && isScaleDept(currentDeptId)) ? 'flex' : 'none';
   const rr = document.getElementById('rollingLinksRow');
+  const rl = document.getElementById('resignLinksRow');
+  if(rl){
+    let isRes = false;
+    if(currentDeptId && db && !isQuietUser()){
+      const r = db.exec(`SELECT name FROM departments WHERE id=${currentDeptId}`);
+      const nm = r.length && r[0].values.length ? String(r[0].values[0][0]||'').trim() : '';
+      isRes = RESIGNATION_DEPT_NAMES.includes(nm);
+    }
+    rl.style.display = isRes ? 'flex' : 'none';
+  }
   const isRoll = !!(currentDeptId && isRollingDept(currentDeptId));
   if(rr) rr.style.display = isRoll ? 'flex' : 'none';
 }
@@ -3727,7 +3743,7 @@ function renderManagerToday(){
   // کارمەندی تازە هاتووی ئەم مانگە: ئەوانەی لەم مانگەدا بۆ یەکەم جار لە سیستەمەکەدا تۆمار کراون
   const newMonth = newEmployeesOfMonth(`${rd.y}-${String(rd.m).padStart(2,'0')}`).length;
   const stat = (bg,label,n,click)=>`<div ${click?`onclick="${click}" style="cursor:pointer;flex:1;`:'style="flex:1;'}background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}${click?' ▾':''}</div><b style="font-size:22px;">${n}</b></div>`;
-  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:8px;">${stat('#e8f5e9','✅ ئامادەبوو',tp)}${stat('#fff3e0','🕒 درەنگ',tl,"document.getElementById('managerLateList').scrollIntoView({behavior:'smooth',block:'start'})")}${stat('#fdecea','❌ ئامادەنەبوو',ta)}</div><div style="display:flex;gap:8px;margin-bottom:12px;">${stat('#ede7f6','🚪 استیقالە (ئەم مانگە)',resMonth)}${stat('#e0f2f1','🆕 کارمەندی تازە (ئەم مانگە)',newMonth,'openNewEmpList()')}</div>${tn?`<div class="muted" style="font-size:12px;margin:-4px 0 10px;">⏳ ${tn} کرێکار تۆمار نەکراون</div>`:''}<div id="managerLateList" style="font-weight:800;font-size:13px;margin-bottom:6px;scroll-margin-top:12px;">🕒 لیستی درەنگەکان</div>${lateHtml}<div class="muted" style="font-size:11.5px;margin-top:4px;">کلیک لەسەر هەر کارمەندێک دەتبات بۆ «ڕۆژانی نەهاتوو و درەنگ»ی ئەو کارمەندە</div>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:8px;">${stat('#e8f5e9','✅ ئامادەبوو',tp)}${stat('#fff3e0','🕒 درەنگ',tl,"document.getElementById('managerLateList').scrollIntoView({behavior:'smooth',block:'start'})")}${stat('#fdecea','❌ ئامادەنەبوو',ta)}</div><div style="display:flex;gap:8px;margin-bottom:12px;">${stat('#ede7f6','🚪 استیقالە (ئەم مانگە)',resMonth)}${stat('#e0f2f1','🆕 کارمەندی تازە (ئەم مانگە)',newMonth)}</div>${tn?`<div class="muted" style="font-size:12px;margin:-4px 0 10px;">⏳ ${tn} کرێکار تۆمار نەکراون</div>`:''}<div id="managerLateList" style="font-weight:800;font-size:13px;margin-bottom:6px;scroll-margin-top:12px;">🕒 لیستی درەنگەکان</div>${lateHtml}<div class="muted" style="font-size:11.5px;margin-top:4px;">کلیک لەسەر هەر کارمەندێک دەتبات بۆ «ڕۆژانی نەهاتوو و درەنگ»ی ئەو کارمەندە</div>`;
 }
 let managerTodayInfo = {unrecorded:[], partial:[]};
 function openManagerRecord(deptId, empId){
