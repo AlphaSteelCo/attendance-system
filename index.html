@@ -796,7 +796,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   #scaleFormWrap .btn{min-width:0;width:100%;box-sizing:border-box;}
   .mgrAlert{background:#fdecea;border:1.5px solid #f5a6a0;color:#a1190f;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13px;font-weight:700;}
   .mgrAlert.info{background:#fff8e1;border-color:#f0d98a;color:#7a5a00;}
-  .mgrScaleCard{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:#fff;text-align:center;cursor:pointer;font:inherit;}
+  .mgrScaleCard{position:relative;flex:1;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:#fff;text-align:center;cursor:pointer;font:inherit;}
+  .mgrPrint{position:absolute;top:6px;left:6px;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:13px;line-height:26px;text-align:center;}
   .mgrScaleCard b{display:block;font-size:13px;margin-bottom:4px;}
   .mgrScaleCard span{display:block;font-size:12px;color:var(--muted);}
   .mgrScaleCard strong{font-size:20px;display:block;}
@@ -1367,6 +1368,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
     <div id="scaleTotals" style="display:flex;gap:8px;margin-bottom:10px;"></div>
     <div style="overflow-x:auto;"><table class="dsTable" id="scaleTable"></table></div>
+    <div style="margin-top:12px;"><button class="btn" style="width:100%;background:var(--ink);color:#fff;" onclick="scalePrintMonth(scaleKind, document.getElementById('scaleViewDate').value)">🖨️ ڕاپۆرتی مانگ</button></div>
   </div>
 </div>
 
@@ -3412,6 +3414,66 @@ function renderScaleCust(){
   document.getElementById('scaleCustTable').innerHTML =
     `<thead><tr><th>#</th><th>بەروار</th><th>تەن</th></tr></thead><tbody>${rows.map(([d,t],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(dmy(d))}</td><td><b>${fmtTons(t)}</b></td></tr>`).join('') || '<tr><td colspan="3" class="muted">هیچ تۆمارێک نییە لەم مانگەدا</td></tr>'}</tbody>${rows.length?`<tfoot><tr class="dsT"><td colspan="2">کۆی گشتی</td><td>${fmtTons(tons)}</td></tr></tfoot>`:''}`;
 }
+function scalePrintMonth(kind, dateStr){
+  const ym = String(dateStr || scaleTodayStr()).slice(0,7);
+  const [y,m] = ym.split('-').map(Number);
+  const isScrap = kind==='scrap';
+  const party = isScrap ? 'فرۆشیار' : 'کڕیار';
+  const kindLbl = isScrap ? '♻️ سکراب' : '🚚 فرۆشتن';
+  const recs = scaleQuery(`SELECT rec_date,COALESCE(customer,''),tons FROM scale_records WHERE kind=? AND substr(rec_date,1,7)=? ORDER BY rec_date,id`,[kind,ym]);
+  const total = recs.reduce((a,r)=>a+(r[2]||0),0);
+  const days = new Set(recs.map(r=>r[0])).size;
+  const byParty = scaleQuery(`SELECT COALESCE(customer,''),COUNT(DISTINCT rec_date),SUM(tons) FROM scale_records WHERE kind=? AND substr(rec_date,1,7)=? GROUP BY customer ORDER BY SUM(tons) DESC`,[kind,ym]);
+  const trs = recs.map(([d,c,t],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(dmy(d))}</td><td>${KU_WEEKDAYS_FULL[new Date(d+'T00:00:00').getDay()]}</td><td class="nm">${escapeHtml(c)}</td><td>${fmtTons(t)}</td></tr>`).join('');
+  const prs = byParty.map(([c,dd,t],i)=>`<tr><td>${i+1}</td><td class="nm">${escapeHtml(c)}</td><td>${dd}</td><td>${fmtTons(t)}</td></tr>`).join('');
+  const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ckb">
+<head>
+<meta charset="UTF-8">
+<title>ڕاپۆرتی ${escapeHtml(kindLbl)} — ${escapeHtml(KURDISH_MONTHS[m-1])} ${y}</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ font-family:'Segoe UI', Tahoma, Arial, sans-serif; padding:28px; color:#1a1a1a; }
+  h1{ text-align:center; font-size:26px; margin:0 0 4px; }
+  .sub{ text-align:center; font-size:15px; color:#333; margin-bottom:14px; }
+  h2{ font-size:16px; margin:20px 0 4px; }
+  .sum{ display:flex; gap:10px; margin:10px 0 6px; }
+  .sum div{ flex:1; border:1.5px solid #888; border-radius:8px; padding:8px; text-align:center; font-size:13px; }
+  .sum b{ display:block; font-size:19px; }
+  table{ width:100%; border-collapse:collapse; margin-top:6px; font-size:13px; }
+  th,td{ border:1px solid #888; padding:6px 7px; text-align:center; }
+  th{ background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  td.nm{ text-align:right; }
+  tfoot{ display:table-row-group; }
+  tfoot td{ font-weight:800; background:#f5f5f5; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  tr{ page-break-inside:avoid; }
+  @media print{ body{ padding:8px; } }
+</style>
+</head>
+<body>
+  <h1>ڕاپۆرتی ${escapeHtml(kindLbl)}</h1>
+  <div class="sub">${escapeHtml(KURDISH_MONTHS[m-1])} ${y}</div>
+  <div class="sum"><div>کۆی ڕۆژ<b>${days}</b></div><div>ژمارەی تۆمار<b>${recs.length}</b></div><div>کۆی تەن<b>${fmtTons(total)}</b></div></div>
+  <h2>📋 هەموو تۆمارەکان</h2>
+  <table>
+    <thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>${party}</th><th>تەن</th></tr></thead>
+    <tbody>${trs || '<tr><td colspan="5">هیچ تۆمارێک نییە لەم مانگەدا</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="4">کۆی گشتی</td><td>${fmtTons(total)}</td></tr></tfoot>
+  </table>
+  ${byParty.length ? `<h2>👥 کۆ بەپێی ${party}</h2>
+  <table>
+    <thead><tr><th>#</th><th>${party}</th><th>کۆی ڕۆژ</th><th>کۆی تەن</th></tr></thead>
+    <tbody>${prs}</tbody>
+  </table>` : ''}
+</body>
+</html>`;
+  const win = window.open('', '_blank');
+  if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
+  win.onload = doPrint;
+  setTimeout(doPrint, 350);
+}
 function scaleCustPrint(){
   const isScrap = scaleKind==='scrap';
   const [y,m] = scaleCustYm.split('-').map(Number);
@@ -3669,7 +3731,7 @@ function renderManagerScaleCards(){
   const one = (kind,label)=>{
     const d = scaleQuery(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND rec_date=?`,[kind,today])[0][0];
     const m = scaleQuery(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind=? AND substr(rec_date,1,7)=?`,[kind,ym])[0][0];
-    return `<button class="mgrScaleCard" onclick="openScaleModal('${kind}')"><b>${label}</b><span>ئەمڕۆ</span><strong>${fmtTons(d)}</strong><span>مانگ: ${fmtTons(m)} تەن</span></button>`;
+    return `<button class="mgrScaleCard" onclick="openScaleModal('${kind}')"><span class="mgrPrint" role="button" title="ڕاپۆرتی مانگ" onclick="event.stopPropagation();scalePrintMonth('${kind}')">🖨️</span><b>${label}</b><span>ئەمڕۆ</span><strong>${fmtTons(d)}</strong><span>مانگ: ${fmtTons(m)} تەن</span></button>`;
   };
   box.innerHTML = one('sale','🚚 فرۆشتن') + one('scrap','♻️ سکراب');
 }
