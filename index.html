@@ -1342,6 +1342,11 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <h3 id="newEmpTitle"></h3>
       <button class="closeX" onclick="closeModal('newEmpModal')">✕</button>
     </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(-1)">›</button>
+      <b id="newEmpMonthLbl" style="font-size:14px;"></b>
+      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(1)">‹</button>
+    </div>
     <div style="overflow-x:auto;"><table class="dsTable" id="newEmpTable"></table></div>
   </div>
 </div>
@@ -3689,15 +3694,28 @@ function newEmployeesOfMonth(ym){
   }catch(e){}
   return rows.filter(r=>{ const d = new Date(r[4]); return d.getFullYear()===y && d.getMonth()+1===m; });
 }
+var newEmpYm = '';
 function openNewEmpList(){
   const rd = attendanceReportDay();
-  const ym = `${rd.y}-${String(rd.m).padStart(2,'0')}`;
-  const rows = newEmployeesOfMonth(ym);
-  const p = n=>String(n).padStart(2,'0');
-  document.getElementById('newEmpTitle').textContent = `🆕 کارمەندی تازە — ${KURDISH_MONTHS[rd.m-1]} ${rd.y} (${rows.length})`;
-  document.getElementById('newEmpTable').innerHTML =
-    `<thead><tr><th>#</th><th>ناو</th><th>کۆد</th><th>بەش</th><th>بەرواری زیادکردن</th></tr></thead><tbody>${rows.map(([id,n,c,dn,at],i)=>{ const d=new Date(at); return `<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(n)}</td><td>${escapeHtml(c)}</td><td>${escapeHtml(dn)}</td><td style="font-size:11.5px;">${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">هیچ کارمەندێکی تازە نییە</td></tr>'}</tbody>`;
+  newEmpYm = `${rd.y}-${String(rd.m).padStart(2,'0')}`;
+  renderNewEmpList();
   openModal('newEmpModal');
+}
+function newEmpMonth(delta){
+  let [y,m] = newEmpYm.split('-').map(Number);
+  m += delta;
+  if(m<1){ m=12; y--; } else if(m>12){ m=1; y++; }
+  newEmpYm = `${y}-${String(m).padStart(2,'0')}`;
+  renderNewEmpList();
+}
+function renderNewEmpList(){
+  const [y,m] = newEmpYm.split('-').map(Number);
+  const rows = newEmployeesOfMonth(newEmpYm);
+  const p = n=>String(n).padStart(2,'0');
+  document.getElementById('newEmpTitle').textContent = `🆕 کارمەندی تازە (${rows.length})`;
+  document.getElementById('newEmpMonthLbl').textContent = `${KURDISH_MONTHS[m-1]} ${y}`;
+  document.getElementById('newEmpTable').innerHTML =
+    `<thead><tr><th>#</th><th>ناو</th><th>کۆد</th><th>بەش</th><th>بەرواری زیادکردن</th></tr></thead><tbody>${rows.map(([id,n,c,dn,at],i)=>{ const d=new Date(at); return `<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(n)}</td><td>${escapeHtml(c)}</td><td>${escapeHtml(dn)}</td><td style="font-size:11.5px;">${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">هیچ کارمەندێکی تازە نییە لەم مانگەدا</td></tr>'}</tbody>`;
 }
 function renderManagerToday(){
   const box = document.getElementById('managerToday');
