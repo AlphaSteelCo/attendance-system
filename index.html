@@ -3696,7 +3696,7 @@ function openNewEmpList(){
   const p = n=>String(n).padStart(2,'0');
   document.getElementById('newEmpTitle').textContent = `🆕 کارمەندی تازە — ${KURDISH_MONTHS[rd.m-1]} ${rd.y} (${rows.length})`;
   document.getElementById('newEmpTable').innerHTML =
-    `<thead><tr><th>#</th><th>کۆد</th><th>ناو</th><th>بەش</th><th>بەرواری زیادکردن</th></tr></thead><tbody>${rows.map(([id,n,c,dn,at],i)=>{ const d=new Date(at); return `<tr><td>${i+1}</td><td>${escapeHtml(c)}</td><td style="text-align:right;">${escapeHtml(n)}</td><td>${escapeHtml(dn)}</td><td style="font-size:11.5px;">${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">هیچ کارمەندێکی تازە نییە</td></tr>'}</tbody>`;
+    `<thead><tr><th>#</th><th>ناو</th><th>کۆد</th><th>بەش</th><th>بەرواری زیادکردن</th></tr></thead><tbody>${rows.map(([id,n,c,dn,at],i)=>{ const d=new Date(at); return `<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(n)}</td><td>${escapeHtml(c)}</td><td>${escapeHtml(dn)}</td><td style="font-size:11.5px;">${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">هیچ کارمەندێکی تازە نییە</td></tr>'}</tbody>`;
   openModal('newEmpModal');
 }
 function renderManagerToday(){
