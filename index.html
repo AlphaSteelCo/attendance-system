@@ -3019,9 +3019,7 @@ function prodPrintMonth(dateStr){
   const win = window.open('', '_blank');
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 function saveProd(){
   if(!canEditProd()){ showToast('🔒 دەسەڵاتت نییە'); return; }
@@ -3321,9 +3319,7 @@ function rewardPrint(){
   const win = window.open('', '_blank');
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 
 // ===== قەپان: فرۆشتن و سکراب =====
@@ -3470,9 +3466,7 @@ function scalePrintMonth(kind, dateStr){
   const win = window.open('', '_blank');
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 function scaleCustPrint(){
   const isScrap = scaleKind==='scrap';
@@ -3516,9 +3510,7 @@ function scaleCustPrint(){
   const win = window.open('', '_blank');
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 function scaleGoToday(){ document.getElementById('scaleViewDate').value = scaleTodayStr(); renderScale(); }
 function renderScale(){
@@ -5073,8 +5065,7 @@ ${body}
   const win = window.open('', '_blank');
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint; setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 // سڕینەوەی داتای مانگانە تەنها بۆ بەشی استیقالەیە (کوردی یان ئینگلیزی: resigned، بێ جیاوازی پیتی گەورە و بچووک)
 const CLEAR_MONTH_DEPT_NAMES = [...RESIGNATION_DEPT_NAMES.map(n=>n.toLowerCase()), 'resigned', 'resign', 'resignation'];
@@ -7157,9 +7148,7 @@ function printEmpAbsences(){
   win.document.open();
   win.document.write(html);
   win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 function printDayReport(){
   const deptRes = db.exec(`SELECT name FROM departments WHERE id=${currentDeptId}`);
@@ -7267,9 +7256,7 @@ function printDayReport(){
   win.document.open();
   win.document.write(html);
   win.document.close();
-  const doPrint = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
-  win.onload = doPrint;
-  setTimeout(doPrint, 350);
+  addPrintToolbar(win);
 }
 
 /* ======================================================================
@@ -8031,6 +8018,21 @@ function refreshUIAfterSync(){
    یارمەتیدەرەکان
    ====================================================================== */
 let __modalZTop = 50;
+// پێشاندانی ڕاپۆرت پێش پرێنت: پەنجەرەیەکی نوێ دەکرێتەوە و بە دوگمەی «پرێنت» چاپ دەکرێت
+function addPrintToolbar(win){
+  try{
+    const d = win.document;
+    const st = d.createElement('style');
+    st.textContent = '.pvBar{position:sticky;top:0;z-index:99;display:flex;gap:8px;justify-content:center;padding:10px;background:#1f2937;border-radius:12px;margin:0 0 16px;} .pvBar button{font:inherit;font-size:15px;font-weight:700;padding:9px 20px;border-radius:10px;border:0;cursor:pointer;} .pvPrint{background:#2e9e4f;color:#fff;} .pvClose{background:#fff;color:#111;} @media print{.pvBar{display:none !important;}}';
+    d.head.appendChild(st);
+    const bar = d.createElement('div');
+    bar.className = 'pvBar';
+    bar.innerHTML = '<button type="button" class="pvPrint" id="pvPrintBtn">🖨️ پرێنت</button><button type="button" class="pvClose" id="pvCloseBtn">✕ داخستن</button>';
+    d.body.insertBefore(bar, d.body.firstChild);
+    d.getElementById('pvPrintBtn').onclick = ()=>{ try{ win.focus(); win.print(); }catch(e){} };
+    d.getElementById('pvCloseBtn').onclick = ()=>{ try{ win.close(); }catch(e){} };
+  }catch(e){}
+}
 /* ===== دوگمەی گەڕانەوەی مۆبایل (Back) =====
    هەر پەنجەرە/بەشێک کە دەکرێتەوە یەک هەنگاوی مێژوو (history) پڕ دەکات،
    بۆیە Back تەنها ئەو پەنجەرە/بەشە دادەخات و ئەپەکە جێناهێڵێت. */
