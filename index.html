@@ -999,9 +999,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
         <div class="sectionTitle" style="margin:0;">📈 بەرهەم</div>
         <div style="display:flex;align-items:center;gap:5px;flex:1 1 auto;justify-content:flex-end;">
-          <button class="btn btn-outline" title="ڕۆژی پێشوو" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="managerProdShift(-1)"><span dir="ltr">›</span></button>
+          <button class="btn btn-outline" title="ڕۆژی دوای" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="managerProdShift(1)"><span dir="ltr">›</span></button>
           <div style="width:118px;"><input type="date" id="managerProdDate" class="scaleInp" onchange="renderManagerProduction()" style="padding:6px 8px;"></div>
-          <button class="btn btn-outline" title="ڕۆژی دوای" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="managerProdShift(1)"><span dir="ltr">‹</span></button>
+          <button class="btn btn-outline" title="ڕۆژی پێشوو" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="managerProdShift(-1)"><span dir="ltr">‹</span></button>
           <button class="btn btn-outline" title="ڕاپۆرتی بەرهەمی مانگ" style="width:38px;height:38px;padding:0;font-size:17px;border-radius:50%;flex-shrink:0;" onclick="prodPrintMonth(document.getElementById('managerProdDate').value)">🖨️</button>
         </div>
       </div>
@@ -1272,9 +1272,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
       <div class="sectionTitle" style="margin:0;">📈 بەرهەم</div>
       <div style="display:flex;align-items:center;gap:5px;flex:1 1 auto;justify-content:flex-end;">
-        <button class="btn btn-outline" title="ڕۆژی پێشوو" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="prodShift(-1)"><span dir="ltr">›</span></button>
+        <button class="btn btn-outline" title="ڕۆژی دوای" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="prodShift(1)"><span dir="ltr">›</span></button>
         <div style="width:118px;"><input type="date" id="prodViewDate" class="scaleInp" onchange="prodViewChanged()" style="padding:6px 8px;"></div>
-        <button class="btn btn-outline" title="ڕۆژی دوای" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="prodShift(1)"><span dir="ltr">‹</span></button>
+        <button class="btn btn-outline" title="ڕۆژی پێشوو" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="prodShift(-1)"><span dir="ltr">‹</span></button>
       </div>
     </div>
     <div id="prodTotals" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;"></div>
@@ -1353,9 +1353,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="closeX" onclick="closeModal('newEmpModal')">✕</button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(-1)"><span dir="ltr">›</span></button>
+      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(1)"><span dir="ltr">›</span></button>
       <b id="newEmpMonthLbl" style="font-size:14px;"></b>
-      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(1)"><span dir="ltr">‹</span></button>
+      <button class="btn btn-outline btn-sm" onclick="newEmpMonth(-1)"><span dir="ltr">‹</span></button>
     </div>
     <div style="overflow-x:auto;"><table class="dsTable" id="newEmpTable"></table></div>
   </div>
@@ -1368,9 +1368,9 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <button class="closeX" onclick="closeModal('scaleCustModal')">✕</button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(-1)"><span dir="ltr">›</span></button>
+      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(1)"><span dir="ltr">›</span></button>
       <b id="scaleCustMonthLbl" style="font-size:14px;"></b>
-      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(1)"><span dir="ltr">‹</span></button>
+      <button class="btn btn-outline btn-sm" onclick="scaleCustMonth(-1)"><span dir="ltr">‹</span></button>
     </div>
     <div id="scaleCustStats" style="display:flex;gap:8px;margin-bottom:10px;"></div>
     <div style="overflow-x:auto;"><table class="dsTable" id="scaleCustTable"></table></div>
@@ -1394,7 +1394,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
       <b style="font-size:13px;">📅 بینینی لیستی ڕۆژ:</b>
-      <input type="date" id="scaleViewDate" onchange="renderScale()" class="scaleInp" style="width:auto;flex:1;min-width:0;padding:6px 8px;">
+      <button class="btn btn-outline" title="ڕۆژی دوای" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="scaleViewShift(1)"><span dir="ltr">›</span></button><input type="date" id="scaleViewDate" onchange="renderScale()" class="scaleInp" style="width:auto;flex:1;min-width:0;padding:6px 8px;"><button class="btn btn-outline" title="ڕۆژی پێشوو" style="width:34px;height:36px;padding:0;font-size:18px;flex-shrink:0;" onclick="scaleViewShift(-1)"><span dir="ltr">‹</span></button>
       <button class="btn btn-outline btn-sm" onclick="scaleGoToday()">ئەمڕۆ</button>
     </div>
     <div id="scaleTotals" style="display:flex;gap:8px;margin-bottom:10px;"></div>
@@ -3564,6 +3564,17 @@ function scaleCustPrint(){
   if(!win){ showToast('تکایە ڕێگە بە پەنجەرەی popup بدە بۆ پرێنتکردن'); return; }
   win.document.open(); win.document.write(html); win.document.close();
   addPrintToolbar(win);
+}
+function scaleViewShift(delta){
+  const inp = document.getElementById('scaleViewDate');
+  const d = new Date((inp.value || scaleTodayStr())+'T00:00:00');
+  d.setDate(d.getDate()+delta);
+  const p = n=>String(n).padStart(2,'0');
+  let v = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  const today = scaleTodayStr();
+  if(v>today) v = today; // دوای ئەمڕۆ نابێت
+  inp.value = v;
+  renderScale();
 }
 function scaleGoToday(){ document.getElementById('scaleViewDate').value = scaleTodayStr(); renderScale(); }
 function renderScale(){
