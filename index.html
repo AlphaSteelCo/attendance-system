@@ -1001,6 +1001,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;"><div style="width:140px;"><input type="date" id="managerProdDate" class="scaleInp" onchange="renderManagerProduction()" style="padding:6px 8px;"></div><button class="btn btn-outline" title="ڕاپۆرتی بەرهەمی مانگ" style="width:38px;height:38px;padding:0;font-size:17px;border-radius:50%;flex-shrink:0;" onclick="prodPrintMonth(document.getElementById('managerProdDate').value)">🖨️</button></div>
       </div>
       <div id="managerProd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;"></div>
+      <div id="managerStock" style="margin-bottom:6px;"></div>
       <div class="sectionTitle" style="margin-top:16px;">⚖️ قەپان</div>
       <div id="managerScaleCards" style="display:flex;gap:8px;margin-bottom:6px;"></div>
       <div class="sectionTitle" id="managerTotalsTitle" style="margin-top:16px;">👷 کۆی گشتی کرێکاران</div>
@@ -3810,6 +3811,15 @@ function renderManagerProduction(){
   const monthT = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production WHERE substr(rec_date,1,7)=?`,[ym]);
   const when = isToday ? 'ئەمڕۆ' : dmy(sel);
   const b = (bg,label,n)=>`<div style="flex:1 1 40%;min-width:0;background:${bg};border-radius:12px;padding:10px 6px;text-align:center;"><div style="font-size:12px;">${label}</div><b style="font-size:20px;">${fmtTons(n)}</b></div>`;
+  // کۆی گشتی لە کۆگا (تەن) = کۆی بەرهەمی هەموو مانگەکان (بەندڵ × ٢) − کۆی گشتی فرۆشتن
+  const stockBox = document.getElementById('managerStock');
+  if(stockBox){
+    const allProd = sum(`SELECT COALESCE(SUM(bundles),0) FROM rolling_production`,[]);
+    const allSale = sum(`SELECT COALESCE(SUM(tons),0) FROM scale_records WHERE kind='sale'`,[]);
+    const allProdTons = allProd * 2; // هەر بەندڵێک = دوو تەن
+    const stock = allProdTons - allSale;
+    stockBox.innerHTML = `<div style="background:${stock<0?'#fdecea':'#e0f2f1'};border-radius:12px;padding:10px 8px;text-align:center;"><div style="font-size:12.5px;font-weight:700;">📦 کۆی گشتی لە کۆگا</div><b style="font-size:24px;${stock<0?'color:#b3261e;':''}">${fmtTons(stock)}</b><div class="muted" style="font-size:11px;margin-top:2px;">${fmtTons(allProd)} بەندڵ × ٢ = ${fmtTons(allProdTons)} تەن − کۆی فرۆشتن ${fmtTons(allSale)} تەن</div></div>`;
+  }
   box.innerHTML = b('#fff8e1',`☀️ ڕۆژ (${when})`,dayT)+b('#ede7f6',`🌙 شەو (${when})`,nightT)+b('#e8f5e9',`کۆی گشتی ${isToday?'ئەمڕۆ':'ئەو ڕۆژە'}`,dayT+nightT)+b('#e3f2fd','کۆی گشتی مانگ',monthT);
 }
 function renderManagerRewards(){
