@@ -789,6 +789,8 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .prodCalCell.sel{background:var(--ink);color:#fff;border-color:var(--ink);}
   .prodCalCell.sel span{color:#fff;}
   .managerView #resignLinksRow{display:none !important;}
+  .rwTab{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
+  .rwTab.active{background:var(--ink);color:#fff;border-color:var(--ink);}
   .rollIcoBtn{width:38px;height:38px;padding:0;font-size:18px;border-radius:50%;line-height:1;}
   .scaleInp{font:inherit;font-size:16px;padding:9px;border:1.5px solid var(--line);border-radius:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:#fff;color:inherit;}
   .scaleModalBox{box-sizing:border-box;max-width:100%;overflow-x:hidden;}
@@ -1302,6 +1304,10 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
     <div class="modalHead">
       <h3 id="rewardTitle"></h3>
       <button class="closeX" onclick="rewardClose()">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn rwTab" id="rwTabDay" style="flex:1;" onclick="rewardSwitchKind('day')">☀️ شەفتی ڕۆژ</button>
+      <button class="btn rwTab" id="rwTabNight" style="flex:1;" onclick="rewardSwitchKind('night')">🌙 شەفتی شەو</button>
     </div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box;">
       <label style="font-size:12px;">بەروار<input type="date" id="rewardDate" class="scaleInp" oninput="rewardChanged()"></label>
@@ -3195,7 +3201,19 @@ var rewardDraft = [], rewardDirty = false;
 function rewardMembers(){
   const ids = rewardDraft.map(x=>parseInt(x,10)).filter(x=>x>0);
   if(!ids.length) return [];
-  return scaleQuery(`SELECT e.id,e.id,e.name,e.emp_code,e.shift_type FROM employees e WHERE e.id IN (${ids.join(',')}) ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[]);
+  const rows = scaleQuery(`SELECT e.id,e.id,e.name,e.emp_code,e.shift_type,e.dept_id FROM employees e WHERE e.id IN (${ids.join(',')}) ORDER BY CAST(e.emp_code AS INTEGER), e.emp_code`,[]);
+  rows.forEach(r=>{ r.push(r[4]); /* r[6] = شەفتی ڕاستەقینە لە داتابەیس */ if(rewardShiftEdits[r[1]]) r[4] = rewardShiftEdits[r[1]]; });
+  return rows;
+}
+var rewardShiftEdits = {};
+function rewardCanChangeShift(deptId){ return canEditReward() && (isScaleSuperAdmin() || deptId===currentDeptId); }
+function rewardToggleShift(eid){
+  const m = rewardMembers().find(r=>r[1]===eid);
+  if(!m || !rewardCanChangeShift(m[5])) return;
+  const next = m[4]==='شەو' ? 'ڕۆژ' : 'شەو';
+  if(next===m[6]) delete rewardShiftEdits[eid]; else rewardShiftEdits[eid] = next;
+  rewardSetDirty(true);
+  rewardRender(false);
 }
 function rewardSetDirty(v){
   rewardDirty = !!v;
@@ -3237,8 +3255,17 @@ function rewardSaveNow(){
   db.run(`INSERT OR REPLACE INTO reward_settings (kind,amount,rec_date,to_text,body,currency,book_no) VALUES (?,?,?,?,?,?,?)`,[rewardKind,c.amount,c.date,c.to,c.body,c.cur.code,c.book]);
   db.run(`DELETE FROM reward_members WHERE kind=?`,[rewardKind]);
   rewardDraft.forEach(id=>db.run(`INSERT INTO reward_members (kind,employee_id) VALUES (?,?)`,[rewardKind,id]));
+  Object.keys(rewardShiftEdits).forEach(k=>{
+    const eid = parseInt(k,10);
+    const e = scaleQuery(`SELECT dept_id,name FROM employees WHERE id=?`,[eid]);
+    if(!e.length) return;
+    db.run(`UPDATE employees SET shift_type=? WHERE id=?`,[rewardShiftEdits[k],eid]);
+    bumpDeptChange(e[0][0],'Upd','شەفتی کارمەند گۆڕدرا',`${e[0][1]} → ${rewardShiftEdits[k]}`);
+  });
+  rewardShiftEdits = {};
   persistLocal();
   debouncedSync();
+  try{ refreshAfterEmployeeChange(); }catch(e){}
   rewardSetDirty(false);
   showToast('سەیڤ کرا ✓');
 }
@@ -3246,10 +3273,22 @@ function rewardChanged(){
   rewardSetDirty(true);
   rewardRender(false);
 }
+function rewardUpdateTabs(){
+  const d = document.getElementById('rwTabDay'), n = document.getElementById('rwTabNight');
+  if(d) d.classList.toggle('active', rewardKind==='day');
+  if(n) n.classList.toggle('active', rewardKind==='night');
+}
+function rewardSwitchKind(kind){
+  if(kind===rewardKind) return;
+  if(rewardDirty && canEditReward() && !confirm('گۆڕانکاریەکانت سەیڤ نەکراون. دڵنیایت دەتەوێت بچیتە شەفتەکەی تر؟')) return;
+  rewardSetDirty(false);
+  openRewardModal(kind);
+}
 function openRewardModal(kind){
   rewardKind = kind;
   const st = rewardLoadSettings();
   document.getElementById('rewardTitle').textContent = '🏭 ' + rewardSubject();
+  rewardUpdateTabs();
   const rs = document.getElementById('rewardSearch'); if(rs) rs.value = '';
   document.getElementById('rewardDate').value = st.date;
   document.getElementById('rewardAmount').value = String(st.amount);
@@ -3264,6 +3303,7 @@ function openRewardModal(kind){
   ['rewardDate','rewardCurrency','rewardAmount','rewardTo','rewardBook','rewardBody'].forEach(id=>{ document.getElementById(id).disabled = !edit; });
   // یەکەم جار: کارمەندانی ئەو شەفتە بە خۆکار زیاد دەکرێن
   rewardDraft = scaleQuery(`SELECT employee_id FROM reward_members WHERE kind=?`,[rewardKind]).map(r=>r[0]);
+  rewardShiftEdits = {};
   rewardSetDirty(false);
   if(!st.exists && edit){
     const sh = rewardShiftWord();
@@ -3278,7 +3318,7 @@ function rewardRender(refreshSelect){
   const edit = canEditReward();
   document.getElementById('rewardPreview').innerHTML = rewardRichHtml(rewardFillText(c));
   document.getElementById('rewardMembersTitle').textContent = `👥 کارمەندان (${c.count})`;
-  const rows = c.members.map(([mid,eid,name,code,shift],i)=>`<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(name)}</td><td>${escapeHtml(code||'')}</td><td>${escapeHtml(shift||'')}</td><td>${rewardFmt(c.amount)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="rewardRemoveMember(${mid})">🗑️</button></td>`:''}</tr>`).join('');
+  const rows = c.members.map(([mid,eid,name,code,shift,dp],i)=>`<tr><td>${i+1}</td><td style="text-align:right;">${escapeHtml(name)}</td><td>${escapeHtml(code||'')}</td><td>${rewardCanChangeShift(dp) ? `<button type="button" onclick="rewardToggleShift(${eid})" title="گۆڕینی شەفت" style="border:1.5px solid ${rewardShiftEdits[eid]?'#e08a00':'var(--line)'};background:${rewardShiftEdits[eid]?'#fff3e0':'#fff'};border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;">${shift==='شەو'?'🌙 شەو':'☀️ ڕۆژ'} ⇄</button>` : escapeHtml(shift||'')}</td><td>${rewardFmt(c.amount)}</td>${edit?`<td><button class="eaEditBtn" style="border:none;background:transparent;cursor:pointer;" onclick="rewardRemoveMember(${mid})">🗑️</button></td>`:''}</tr>`).join('');
   document.getElementById('rewardTable').innerHTML = `<thead><tr><th>#</th><th>ناوی کارمەند</th><th>کۆد</th><th>شەفت</th><th>بڕی پاداشت (${c.cur.word})</th>${edit?'<th></th>':''}</tr></thead><tbody>${rows || `<tr><td colspan="${edit?6:5}" class="muted">هیچ کارمەندێک نییە</td></tr>`}</tbody>`;
   document.getElementById('rewardTotals').innerHTML = `کۆی گشتی: ${rewardFmt(c.total)} ${c.cur.short}<br><span class="muted" style="font-weight:400;">${escapeHtml(kuWords(c.total))} ${c.cur.word}</span>`;
   const btn = document.getElementById('rewardAddAllBtn');
@@ -3355,6 +3395,8 @@ function rewardPrint(){
   tr{ page-break-inside:avoid; }
   .rewSign{ display:flex; justify-content:space-between; gap:16px; margin-top:80px; page-break-inside:avoid; }
   .rewSignBox{ flex:1; text-align:center; }
+  .rewSign2{ margin-top:70px; justify-content:center; }
+  .rewSign2 .rewSignBox{ flex:0 0 38%; }
   .rewSignBox .ln{ border-top:1.5px solid #333; padding-top:8px; font-size:13.5px; font-weight:700; }
   tfoot{ display:table-row-group; }
   .reqTotal{ margin-top:18px; font-size:15px; font-weight:800; line-height:1.9; page-break-inside:avoid; }
@@ -3380,6 +3422,7 @@ function rewardPrint(){
     <div class="rewSignBox"><div class="ln">وردبین</div></div>
     <div class="rewSignBox"><div class="ln">بەڕێوبەری گشتی</div></div>
   </div>
+  <div class="rewSign rewSign2"><div class="rewSignBox"><div class="ln">ڕاوێژکاری ڕۆڵینگ میل</div></div></div>
 </body>
 </html>`;
   const win = window.open('', '_blank');
