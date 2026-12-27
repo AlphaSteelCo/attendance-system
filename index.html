@@ -2956,15 +2956,24 @@ function waReminderBtnHtml(deptId){
 
 // ===== ڕۆڵینگ میل: بەرهەمی ڕۆژانە =====
 var prodEditId = null, prodSelDate = null;
-// سوپەر ئەدمین: هەموو ڕۆژەکان | سەرپەرشتیار: تەنها ئەمڕۆ
-function canEditProdRecord(recDate){ return canEditProd() && (isScaleSuperAdmin() || recDate===scaleTodayStr()); }
+// سوپەر ئەدمین: هەموو ڕۆژەکان | سەرپەرشتیار: ئەمڕۆ و دوێنێ
+function scaleYesterdayStr(){
+  const d = new Date(); d.setDate(d.getDate()-1);
+  const p = n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function prodAllowedDate(d){ return d===scaleTodayStr() || d===scaleYesterdayStr(); }
+function canEditProdRecord(recDate){ return canEditProd() && (isScaleSuperAdmin() || prodAllowedDate(recDate)); }
 function canEditProd(){ return !!(currentUser && !currentUser.managerView && hasPerm('daily', currentDeptId)); }
 function openProdModal(){
   prodEditId = null;
   const today = scaleTodayStr();
   document.getElementById('prodViewDate').value = today;
   document.getElementById('prodDate').value = today;
-  document.getElementById('prodDate').disabled = !isScaleSuperAdmin();
+  const pdIn = document.getElementById('prodDate');
+  pdIn.disabled = false;
+  if(isScaleSuperAdmin()){ pdIn.removeAttribute('min'); pdIn.removeAttribute('max'); }
+  else { pdIn.min = scaleYesterdayStr(); pdIn.max = today; }
   document.getElementById('prodShift').value = 'ڕۆژ';
   document.getElementById('prodBundles').value = '';
   document.getElementById('prodNote').value = '';
@@ -2987,7 +2996,7 @@ function prodShift(delta){
 }
 function prodViewChanged(){
   const v = document.getElementById('prodViewDate').value;
-  if(v && canEditProd() && isScaleSuperAdmin() && !prodEditId) document.getElementById('prodDate').value = v;
+  if(v && canEditProd() && (isScaleSuperAdmin() || prodAllowedDate(v)) && !prodEditId) document.getElementById('prodDate').value = v;
   renderProd();
 }
 function renderProd(){
@@ -3076,10 +3085,10 @@ function saveProd(){
   if(!date){ showToast('بەروار هەڵبژێرە'); return; }
   if(isNaN(b) || b<0){ showToast('کۆی بەندڵ بنووسە'); return; }
   if(!isScaleSuperAdmin()){
-    if(date!==scaleTodayStr()){ showToast('🔒 تەنها دەتوانیت بەرهەمی ئەمڕۆ تۆمار بکەیت'); return; }
+    if(!prodAllowedDate(date)){ showToast('🔒 تەنها دەتوانیت بەرهەمی ئەمڕۆ و دوێنێ تۆمار بکەیت'); return; }
     if(prodEditId){
       const old = scaleQuery(`SELECT rec_date FROM rolling_production WHERE id=?`,[prodEditId]);
-      if(!old.length || old[0][0]!==scaleTodayStr()){ showToast('🔒 بەرهەمی ڕۆژانی پێشوو تەنها سوپەر ئەدمین دەستکاری دەکات'); return; }
+      if(!old.length || !prodAllowedDate(old[0][0])){ showToast('🔒 بەرهەمی ڕۆژانی پێشوو تەنها سوپەر ئەدمین دەستکاری دەکات'); return; }
     }
   }
   if(prodEditId){
