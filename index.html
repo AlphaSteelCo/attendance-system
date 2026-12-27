@@ -2263,6 +2263,13 @@ function ensureSchema(){
   if(!(empInfoF.length && empInfoF[0].values.some(v=>v[1]==='frozen_note'))){
     db.run(`ALTER TABLE employees ADD COLUMN frozen_note TEXT`);
   }
+  // یەکجار: پاککردنەوەی ئەو ڕۆژە نەهاتووانەی وەشانی پێشووی فریز بە خۆکار دروستی کردبوون (تێبینیان ❄️یە)، بۆ ئەوەی ڕۆژەکان وەک نەکراو دەربکەون
+  db.run(`CREATE TABLE IF NOT EXISTS app_flags (key TEXT PRIMARY KEY, val TEXT)`);
+  const flCl = db.exec(`SELECT val FROM app_flags WHERE key='freeze_cleanup_v1'`);
+  if(!(flCl.length && flCl[0].values.length)){
+    db.run(`DELETE FROM employee_attendance WHERE note LIKE '❄️%'`);
+    db.run(`INSERT OR REPLACE INTO app_flags (key,val) VALUES ('freeze_cleanup_v1','1')`);
+  }
   db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
   const mnInfo = db.exec(`PRAGMA table_info(manager_notes)`);
