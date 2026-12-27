@@ -2230,6 +2230,11 @@ function ensureSchema(){
   }
   db.run(`CREATE TABLE IF NOT EXISTS rolling_production (id INTEGER PRIMARY KEY AUTOINCREMENT, rec_date TEXT NOT NULL, shift TEXT NOT NULL, bundles REAL NOT NULL, note TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS reward_members (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, employee_id INTEGER NOT NULL)`);
+  const empInfoF = db.exec(`PRAGMA table_info(employees)`);
+  if(!(empInfoF.length && empInfoF[0].values.some(v=>v[1]==='frozen'))){
+    db.run(`ALTER TABLE employees ADD COLUMN frozen INTEGER DEFAULT 0`);
+    db.run(`ALTER TABLE employees ADD COLUMN frozen_since INTEGER`);
+  }
   db.run(`CREATE TABLE IF NOT EXISTS scale_records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, rec_date TEXT NOT NULL, tons REAL NOT NULL, customer TEXT, created_at TEXT)`);
   db.run(`CREATE TABLE IF NOT EXISTS manager_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at TEXT)`);
   const mnInfo = db.exec(`PRAGMA table_info(manager_notes)`);
@@ -3821,7 +3826,7 @@ function renderManagerToday(){
   if(!box || !db) return;
   const rd = attendanceReportDay();
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase()).concat(typeof CLEAR_MONTH_DEPT_NAMES!=='undefined' ? CLEAR_MONTH_DEPT_NAMES : []);
-  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
+  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) AND COALESCE(e.frozen,0)=0 GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
   const depts = new Map();
   if(res.length) res[0].values.forEach(([did,dname,st,cnt])=>{
     const n = String(dname||'').trim().toLowerCase();
@@ -3950,12 +3955,22 @@ function renderManagerRewards(){
 function renderManagerTotals(){
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase());
   let local = 0, foreign = 0;
-  const deptRows = db.exec(`SELECT d.id, d.name, (SELECT COUNT(*) FROM employees e WHERE e.dept_id=d.id) FROM departments d`);
+  const deptRows = db.exec(`SELECT d.id, d.name, (SELECT COUNT(*) FROM employees e WHERE e.dept_id=d.id AND COALESCE(e.frozen,0)=0) FROM departments d`);
   if(deptRows.length) deptRows[0].values.forEach(([did,dname,cnt])=>{
     const n = String(dname||'').trim().toLowerCase();
     if(CLEAR_MONTH_DEPT_NAMES.includes(n) || resign.includes(n)) return;
     if(n.includes('foreign') || n.includes('بیانی')) foreign += cnt; else local += cnt;
   });
+  let frL = 0, frF = 0;
+  try{
+    const fr = db.exec(`SELECT COALESCE(d.name,''), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id WHERE COALESCE(e.frozen,0)=1 GROUP BY e.dept_id`);
+    if(fr.length) fr[0].values.forEach(([dn,c])=>{
+      const n = String(dn||'').trim().toLowerCase();
+      if(CLEAR_MONTH_DEPT_NAMES.includes(n) || resign.includes(n)) return;
+      if(n.includes('foreign') || n.includes('بیانی')) frF += c; else frL += c;
+    });
+  }catch(e){}
+  const frozenNote = (frL+frF) ? `<div class="muted" style="font-size:11.5px;margin-top:4px;">❄️ فریزکراو (ئیجازە): خۆماڵی ${frL} • بیانی ${frF} — لە کۆی سەرەوە هەژمار نەکراون</div>` : '';
   document.getElementById('managerTotals').innerHTML = `
     <table class="dsTable">
       <thead><tr><th>جۆر</th><th>ژمارە</th></tr></thead>
@@ -3964,7 +3979,7 @@ function renderManagerTotals(){
         <tr><td>🌍 کرێکاری بیانی</td><td><b>${foreign}</b></td></tr>
         <tr class="dsT"><td>کۆی گشتی</td><td>${local+foreign}</td></tr>
       </tbody>
-    </table>`;
+    </table>${frozenNote}`;
 }
 function managerNotesHtml(isMgr){
   const nr = db.exec(`SELECT id,text,created_at,author FROM manager_notes ORDER BY id DESC`);
@@ -5320,14 +5335,14 @@ function renderEmployeesList(){
     const params = [currentDeptId, `%${term}%`, `%${term}%`];
     if(shiftFilterSql) params.push(shiftFilter);
     res = db.exec(
-      `SELECT id,name,emp_code,shift_type,hours FROM employees WHERE dept_id=? AND (name LIKE ? OR emp_code LIKE ?) ${shiftFilterSql} ORDER BY ${resFirst} CAST(emp_code AS INTEGER) ASC, emp_code ASC`,
+      `SELECT id,name,emp_code,shift_type,hours,COALESCE(frozen,0) FROM employees WHERE dept_id=? AND (name LIKE ? OR emp_code LIKE ?) ${shiftFilterSql} ORDER BY ${resFirst} CAST(emp_code AS INTEGER) ASC, emp_code ASC`,
       params
     );
   } else {
     const params = [currentDeptId];
     if(shiftFilterSql) params.push(shiftFilter);
     res = db.exec(
-      `SELECT id,name,emp_code,shift_type,hours FROM employees WHERE dept_id=? ${shiftFilterSql} ORDER BY ${resFirst} CAST(emp_code AS INTEGER) ASC, emp_code ASC`,
+      `SELECT id,name,emp_code,shift_type,hours,COALESCE(frozen,0) FROM employees WHERE dept_id=? ${shiftFilterSql} ORDER BY ${resFirst} CAST(emp_code AS INTEGER) ASC, emp_code ASC`,
       params
     );
   }
@@ -5335,19 +5350,41 @@ function renderEmployeesList(){
     wrap.insertAdjacentHTML('beforeend', `<div class="muted">${term ? 'هیچ کارمەندێک بەم گەڕانە نەدۆزرایەوە' : 'هیچ کارمەندێک زیاد نەکراوە بۆ ئەم بەشە'}</div>`);
     return;
   }
-  res[0].values.forEach(([id,name,code,shiftType,hours])=>{
+  res[0].values.forEach(([id,name,code,shiftType,hours,frozen])=>{
     const div=document.createElement('div');
     div.className='listItem';
     const shiftIcon = shiftType==='شەو' ? '🌙' : (shiftType==='ڕۆژ' ? '🌞' : '');
     const fromToday = resMap.has(id);
     const extra = [futMap.has(id)?('⏳ دەست دەکات لە '+uniFmt(futMap.get(id))):null, fromToday?(resMap.get(id)?('📥 ئەمڕۆ لە '+resMap.get(id)):'🆕 ئەمڕۆ زیاد کرا'):null, resDate.has(id)?('🗓 ڕۆژی استیقالە: '+uniFmt(resDate.get(id))):null, code?('ئایدی: '+code):null, shiftType?(shiftIcon+' '+shiftType):null, hours?('کات: '+hours):null].filter(Boolean).join(' • ');
     if(fromToday){ div.style.cssText = 'background:#fff3e0;border-color:#f0c27b;'; div.classList.add('newInList'); }
+    if(frozen){ div.style.cssText = 'background:#e8f4fd;border-color:#9ec9ea;'; }
+    const canFreeze = hasPerm('edit', currentDeptId) && !(currentUser && (currentUser.managerView || currentUser.uniformOnly));
     div.innerHTML=`
-      <div class="info nameLink" onclick="openEmpAbsencesById(${id})"><b>${escapeHtml(name)}</b><span>${escapeHtml(extra||'-')}</span></div>
-      <div class="btns">${uniBtnHtml(id,currentDeptId,uniMap)}<button class="btn btn-outline btn-sm" onclick="openEditEmployee(${id})">✏️</button></div>`;
+      <div class="info nameLink" onclick="openEmpAbsencesById(${id})"><b>${escapeHtml(name)}</b><span>${frozen?'❄️ فریزکراوە (ئیجازە) • ':''}${escapeHtml(extra||'-')}</span></div>
+      <div class="btns">${uniBtnHtml(id,currentDeptId,uniMap)}${canFreeze?`<button class="btn btn-outline btn-sm" title="${frozen?'لابردنی فریز':'فریزکردن (ئیجازە)'}" onclick="toggleFreeze(${id})">${frozen?'🔥':'❄️'}</button>`:''}<button class="btn btn-outline btn-sm" onclick="openEditEmployee(${id})">✏️</button></div>`;
     wrap.appendChild(div);
   });
   updateListNewBadge();
+}
+function toggleFreeze(id){
+  if(!hasPerm('edit', currentDeptId)) return;
+  const r = scaleQuery(`SELECT name,COALESCE(frozen,0),dept_id FROM employees WHERE id=?`,[id]);
+  if(!r.length) return;
+  const [name,fr,did] = r[0];
+  if(fr){
+    if(!confirm(`فریزی «${name}» لاببرێت؟ (گەڕاوەتەوە لە ئیجازە)\n\nدەگەڕێتەوە ناو کۆی کرێکاران و ڕۆژانە.`)) return;
+    db.run(`UPDATE employees SET frozen=0, frozen_since=NULL WHERE id=?`,[id]);
+    bumpDeptChange(did,'Upd','فریزی کارمەند لابرا',name);
+    showToast('فریز لابرا ✓');
+  }else{
+    if(!confirm(`«${name}» فریز بکرێت؟ (ئیجازەیە)\n\nلە کۆی گشتی کرێکاران و ڕۆژانە هەژمار ناکرێت تا فریزەکە لادەبەیت.`)) return;
+    db.run(`UPDATE employees SET frozen=1, frozen_since=? WHERE id=?`,[deptTodayInt(did),id]);
+    bumpDeptChange(did,'Upd','کارمەند فریز کرا (ئیجازە)',name);
+    showToast('فریز کرا ❄️');
+  }
+  persistLocal();
+  debouncedSync();
+  refreshAfterEmployeeChange();
 }
 function updateListNewBadge(){
   const nb = document.getElementById('listNewBadge'); if(!nb) return;
@@ -5913,7 +5950,7 @@ function renderAllDeptsDaySummary(){
   box.style.display = '';
   const rd = attendanceReportDay();
   const visibleIds = getVisibleDeptIds();
-  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
+  const res = db.exec(`SELECT e.dept_id, COALESCE(d.name,''), COALESCE(ea.status,'none'), COUNT(*) FROM employees e LEFT JOIN departments d ON d.id=e.dept_id LEFT JOIN employee_attendance ea ON ea.employee_id=e.id AND ea.year=${rd.y} AND ea.month=${rd.m} AND ea.day=${rd.d} AND COALESCE(ea.dept_id,e.dept_id)=e.dept_id WHERE (e.dept_since IS NULL OR e.dept_since<=${rd.int}) AND COALESCE(e.frozen,0)=0 GROUP BY e.dept_id, COALESCE(ea.status,'none')`);
   const resign = RESIGNATION_DEPT_NAMES.map(x=>x.toLowerCase()).concat(typeof CLEAR_MONTH_DEPT_NAMES!=='undefined' ? CLEAR_MONTH_DEPT_NAMES : []);
   const c = { present:[0,0], late:[0,0], absent:[0,0], none:[0,0] }; // [خۆماڵی, بیانی]
   if(res.length) res[0].values.forEach(([did,dname,st,cnt])=>{
@@ -5958,7 +5995,7 @@ function renderAllDepartments(){
   const totalCountEl = document.getElementById('allDeptsTotalCount');
   if(totalCountEl){
     // کۆی گشتی: خۆماڵی (هەموو بەشەکان بێجگە Foreigner و استیقالە) + کارمەندی بیانی (بەشی Foreigner)
-    const deptRows = db.exec(`SELECT d.id, d.name, (SELECT COUNT(*) FROM employees e WHERE e.dept_id=d.id) FROM departments d`);
+    const deptRows = db.exec(`SELECT d.id, d.name, (SELECT COUNT(*) FROM employees e WHERE e.dept_id=d.id AND COALESCE(e.frozen,0)=0) FROM departments d`);
     let localCount = 0, foreignCount = 0;
     if(deptRows.length){
       deptRows[0].values.forEach(([did,dname,cnt])=>{
@@ -6576,7 +6613,7 @@ function openDayModal(day, focusEid){
   const dayInt = selYear*10000 + (selMonth+1)*100 + day;
   const delDayBtn = document.getElementById('dayModalDeleteBtn');
   if(delDayBtn) delDayBtn.style.display = 'none';
-  const empRes = db.exec(`SELECT id,name,emp_code,shift_type,hours,dept_since,since_blank FROM employees WHERE (dept_id=${currentDeptId} AND (dept_since IS NULL OR dept_since <= ${dayInt})) OR id IN (SELECT ea2.employee_id FROM employee_attendance ea2 WHERE ea2.year=${selYear} AND ea2.month=${selMonth+1} AND ea2.day=${day} AND COALESCE(ea2.dept_id,(SELECT dept_id FROM employees WHERE id=ea2.employee_id))=${currentDeptId}) ORDER BY CAST(emp_code AS INTEGER) ASC, emp_code ASC`);
+  const empRes = db.exec(`SELECT id,name,emp_code,shift_type,hours,dept_since,since_blank FROM employees WHERE (dept_id=${currentDeptId} AND (dept_since IS NULL OR dept_since <= ${dayInt}) AND NOT (COALESCE(frozen,0)=1 AND ${dayInt} >= COALESCE(frozen_since,0))) OR id IN (SELECT ea2.employee_id FROM employee_attendance ea2 WHERE ea2.year=${selYear} AND ea2.month=${selMonth+1} AND ea2.day=${day} AND COALESCE(ea2.dept_id,(SELECT dept_id FROM employees WHERE id=ea2.employee_id))=${currentDeptId}) ORDER BY CAST(emp_code AS INTEGER) ASC, emp_code ASC`);
   if(!empRes.length || !empRes[0].values.length){
     listWrap.innerHTML = '<div class="muted">پێشتر کارمەندێک بۆ ئەم بەشە زیاد بکە.</div>';
     document.getElementById('dayLiveSummary').innerHTML='';
