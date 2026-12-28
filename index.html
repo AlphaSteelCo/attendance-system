@@ -1358,7 +1358,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
       <h3 id="freezeTitle">❄️ فریز (ئیجازە)</h3>
       <button class="closeX" onclick="closeModal('freezeModal')">✕</button>
     </div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px;">لەو ڕۆژانەی هەڵیدەبژێریت، کاتێک ڕۆژانە دەکرێتەوە کارمەندەکە بە پێشوەخت «نەهاتوو» دیاری کراوە (بە تێبینی ❄️). تا سەیڤی ڕۆژەکە نەکەیت تۆمار نابێت. هەر لە کۆی کرێکاران هەژمار دەکرێت.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px;">ڕۆژانی ڕابردوو (پێش ئەمڕۆ) یەکسەر دەبن بە «نەهاتوو» لەگەڵ تێبینی ❄️. ئەمڕۆ و ڕۆژانی داهاتوو: کاتێک ڕۆژانە دەکرێتەوە بە پێشوەخت «نەهاتوو» دیاری کراوە، بەڵام تا سەیڤ نەکەیت تۆمار نابێت. هەر لە کۆی کرێکاران هەژمار دەکرێت.</div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;">
       <label style="font-size:12px;">لە بەرواری<input type="date" id="freezeFrom" class="scaleInp"></label>
       <label style="font-size:12px;">هەتا بەرواری<input type="date" id="freezeTo" class="scaleInp"></label>
@@ -5435,14 +5435,26 @@ function freezeApply(){
   const [name,did,oldFrom,oldTo] = r[0];
   const d1 = new Date(intToISO(from)+'T00:00:00'), d2 = new Date(intToISO(to)+'T00:00:00');
   if((d2-d1)/86400000 > 365){ showToast('ماوەکە زۆر درێژە (زیاتر لە ساڵێک)'); return; }
-  // پاکردنەوەی ئەو تۆمارە خۆکارانەی وەشانی پێشوو بۆ ڕۆژانی داهاتوو (ئەگەر هەبن)
-  if(oldFrom && oldTo) db.run(`DELETE FROM employee_attendance WHERE employee_id=? AND note LIKE '❄️%' AND (year*10000+month*100+day) >= ? AND (year*10000+month*100+day) BETWEEN ? AND ?`,[freezeEmpId,deptTodayInt(did),oldFrom,oldTo]);
+  const todayI = deptTodayInt(did);
+  // ڕۆژانی ڕابردووی فریزی پێشوو: بۆ نوێکردنەوە دەسڕدرێنەوە و بۆ ماوە نوێیەکە دووبارە دەنووسرێنەوە
+  if(oldFrom && oldTo) db.run(`DELETE FROM employee_attendance WHERE employee_id=? AND note LIKE '❄️%' AND (year*10000+month*100+day) < ? AND (year*10000+month*100+day) BETWEEN ? AND ?`,[freezeEmpId,todayI,oldFrom,oldTo]);
+  // ڕۆژانی ڕابردوو (پێش ئەمڕۆ) یەکسەر دەبن بە «نەهاتوو»؛ ئەمڕۆ و داهاتوو بە پێشوەخت لە ڕۆژانە دەردەکەون و تا سەیڤ نەکرێن تۆمار نابن
+  let pastCount = 0;
+  const note = '❄️ ' + reason;
+  for(let d=new Date(d1); d<=d2; d.setDate(d.getDate()+1)){
+    const di = d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();
+    if(di >= todayI) break;
+    db.run(`INSERT INTO employee_attendance (year,month,day,employee_id,status,start_time,end_time,note,dept_id) VALUES (?,?,?,?,'absent',NULL,NULL,?,?)
+      ON CONFLICT(year,month,day,employee_id) DO UPDATE SET status='absent', start_time=NULL, end_time=NULL, note=excluded.note, dept_id=excluded.dept_id`,
+      [d.getFullYear(), d.getMonth()+1, d.getDate(), freezeEmpId, note, did]);
+    pastCount++;
+  }
   db.run(`UPDATE employees SET frozen=1, frozen_since=?, frozen_to=?, frozen_note=? WHERE id=?`,[from,to,reason,freezeEmpId]);
   bumpDeptChange(did,'Upd','کارمەند فریز کرا (ئیجازە)',`${name}: ${intDmy(from)} ← ${intDmy(to)}`);
   persistLocal(); debouncedSync();
   closeModal('freezeModal');
   refreshAfterEmployeeChange();
-  showToast('فریز کرا ❄️');
+  showToast(pastCount ? `فریز کرا ❄️ — ${pastCount} ڕۆژی ڕابردوو بوو بە نەهاتوو` : 'فریز کرا ❄️');
 }
 function freezeRemove(){
   const r = scaleQuery(`SELECT name,dept_id,frozen_since,frozen_to FROM employees WHERE id=?`,[freezeEmpId]);
