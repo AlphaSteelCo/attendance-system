@@ -7428,8 +7428,8 @@ function renderEmpAbsences(){
   }
   if(pb) pb.style.display = '';
   const html = groupEmpAbsByMonth(rows).map(g=>{
-    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote" id="eaNote_${r.y}_${r.m}_${r.d}">${empAbsNoteCellHtml(r)}</td></tr>`).join('');
-    return `<div class="eaMonthTitle">${KURDISH_MONTHS[g.m-1]} ${g.y} <span class="dupBadge">${g.rows.length}</span></div><div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote" id="eaNote_${r.y}_${r.m}_${r.d}">${empAbsNoteCellHtml(r)}</td></tr>`).join('');
+    return `<div class="eaMonthTitle">${KURDISH_MONTHS[g.m-1]} ${g.y} <span class="dupBadge">${g.rows.length}</span></div><div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
   }).join('');
   list.innerHTML = html;
 }
@@ -7450,8 +7450,8 @@ function printEmpAbsences(){
   const late = rows.filter(r=>r.status==='late').length;
   const printedAt = new Date().toLocaleString('en-GB');
   const tablesHtml = groupEmpAbsByMonth(rows).map(g=>{
-    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${i+1}</td><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':'pr-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
-    return `<div class="prMonth">${KURDISH_MONTHS[g.m-1]} ${g.y}</div>\n  <table>\n    <thead><tr><th>#</th><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead>\n    <tbody>${trs}</tbody>\n  </table>`;
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':'pr-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
+    return `<div class="prMonth">${KURDISH_MONTHS[g.m-1]} ${g.y}</div>\n  <table>\n    <thead><tr><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead>\n    <tbody>${trs}</tbody>\n  </table>`;
   }).join('\n');
   const html = `<!DOCTYPE html>
 <html dir="rtl" lang="ckb">
