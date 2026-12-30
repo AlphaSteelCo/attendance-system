@@ -5480,15 +5480,15 @@ function freezeRemove(){
   const r = scaleQuery(`SELECT name,dept_id,frozen_since,frozen_to FROM employees WHERE id=?`,[freezeEmpId]);
   if(!r.length) return;
   const [name,did,from,to] = r[0];
-  if(!confirm(`فریزی «${name}» لاببرێت؟\n\nتۆمارە خۆکارەکانی نەهاتوو لە ئەمڕۆوە بەدواوە دەسڕێنەوە، و ڕۆژانی پێشوو وەک نەهاتوو دەمێنن.`)) return;
-  const todayI = deptTodayInt(did);
-  db.run(`DELETE FROM employee_attendance WHERE employee_id=? AND note LIKE '❄️%' AND (year*10000+month*100+day) >= ? AND (year*10000+month*100+day) BETWEEN ? AND ?`,[freezeEmpId,todayI,from||0,to||0]);
+  if(!confirm(`فریزی «${name}» لاببرێت؟\n\nڕۆژانی ئیجازە کە وەک نەهاتوو تۆمار کرابوون دەگۆڕدرێن بۆ «هاتوو» و تێبینی ❄️ دەسڕێتەوە.`)) return;
+  db.run(`UPDATE employee_attendance SET status='present', start_time=NULL, end_time=NULL, note=NULL WHERE employee_id=? AND note LIKE '❄️%' AND (year*10000+month*100+day) BETWEEN ? AND ?`,[freezeEmpId,from||0,to||0]);
+  const changedDays = (db.getRowsModified && db.getRowsModified()) || 0;
   db.run(`UPDATE employees SET frozen=0, frozen_since=NULL, frozen_to=NULL, frozen_note=NULL WHERE id=?`,[freezeEmpId]);
   bumpDeptChange(did,'Upd','فریزی کارمەند لابرا',name);
   persistLocal(); debouncedSync();
   closeModal('freezeModal');
   refreshAfterEmployeeChange();
-  showToast('فریز لابرا ✓');
+  showToast(changedDays ? `فریز لابرا ✓ — ${changedDays} ڕۆژ بوو بە هاتوو` : 'فریز لابرا ✓');
 }
 function updateListNewBadge(){
   const nb = document.getElementById('listNewBadge'); if(!nb) return;
