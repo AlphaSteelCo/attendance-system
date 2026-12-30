@@ -5439,7 +5439,7 @@ function freezeApply(){
   // ڕۆژانی ڕابردووی فریزی پێشوو: بۆ نوێکردنەوە دەسڕدرێنەوە و بۆ ماوە نوێیەکە دووبارە دەنووسرێنەوە
   if(oldFrom && oldTo) db.run(`DELETE FROM employee_attendance WHERE employee_id=? AND note LIKE '❄️%' AND (year*10000+month*100+day) < ? AND (year*10000+month*100+day) BETWEEN ? AND ?`,[freezeEmpId,todayI,oldFrom,oldTo]);
   // ڕۆژانی ڕابردوو (پێش ئەمڕۆ) یەکسەر دەبن بە «نەهاتوو»؛ ئەمڕۆ و داهاتوو بە پێشوەخت لە ڕۆژانە دەردەکەون و تا سەیڤ نەکرێن تۆمار نابن
-  let pastCount = 0;
+  let pastCount = 0, unsavedToday = 0;
   const note = '❄️ ' + reason;
   for(let d=new Date(d1); d<=d2; d.setDate(d.getDate()+1)){
     const di = d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();
@@ -5449,10 +5449,24 @@ function freezeApply(){
         [d.getFullYear(), d.getMonth()+1, d.getDate(), freezeEmpId, note, did]);
       pastCount++;
     }else{
-      // ئەمڕۆ/داهاتوو: تەنها ئەگەر پێشتر تۆمار کرابێت (ئامادە/درەنگ) دەیگۆڕین بۆ نەهاتوو؛ ئەگەر تۆمار نەکرابێت بە پێشوەخت لە ڕۆژانە دەردەکەوێت
-      db.run(`UPDATE employee_attendance SET status='absent', start_time=NULL, end_time=NULL, note=? WHERE year=? AND month=? AND day=? AND employee_id=?`,
-        [note, d.getFullYear(), d.getMonth()+1, d.getDate(), freezeEmpId]);
-      if(db.getRowsModified && db.getRowsModified()>0) pastCount++;
+      // ئەمڕۆ/داهاتوو:
+      //  - ئەگەر کارمەندەکە تۆماری هەبێت (ئامادە/درەنگ) دەیگۆڕین بۆ نەهاتوو
+      //  - ئەگەر ڕۆژەکە پێشتر سەیڤ کرابێت (بۆ بەشەکە تۆمار هەیە) بەڵام ئەم کارمەندە تۆماری نەبێت، تۆماری نەهاتووی بۆ دروست دەکەین
+      //  - ئەگەر ڕۆژەکە هێشتا سەیڤ نەکرابێت، وەک نەکراو دەمێنێتەوە (لە ڕۆژانە بە پێشوەخت نەهاتوو دەردەکەوێت)
+      const y = d.getFullYear(), mo = d.getMonth()+1, dd = d.getDate();
+      db.run(`UPDATE employee_attendance SET status='absent', start_time=NULL, end_time=NULL, note=? WHERE year=? AND month=? AND day=? AND employee_id=?`,[note,y,mo,dd,freezeEmpId]);
+      let changed = (db.getRowsModified && db.getRowsModified()>0);
+      if(!changed){
+        const daySaved = scaleQuery(`SELECT 1 FROM employee_attendance ea JOIN employees e ON e.id=ea.employee_id WHERE ea.year=? AND ea.month=? AND ea.day=? AND COALESCE(ea.dept_id,e.dept_id)=? LIMIT 1`,[y,mo,dd,did]);
+        if(daySaved.length){
+          db.run(`INSERT INTO employee_attendance (year,month,day,employee_id,status,start_time,end_time,note,dept_id) VALUES (?,?,?,?,'absent',NULL,NULL,?,?)
+            ON CONFLICT(year,month,day,employee_id) DO UPDATE SET status='absent', start_time=NULL, end_time=NULL, note=excluded.note, dept_id=excluded.dept_id`,[y,mo,dd,freezeEmpId,note,did]);
+          changed = true;
+        }else if(di <= todayI){
+          unsavedToday++;
+        }
+      }
+      if(changed) pastCount++;
     }
   }
   db.run(`UPDATE employees SET frozen=1, frozen_since=?, frozen_to=?, frozen_note=? WHERE id=?`,[from,to,reason,freezeEmpId]);
@@ -5460,7 +5474,7 @@ function freezeApply(){
   persistLocal(); debouncedSync();
   closeModal('freezeModal');
   refreshAfterEmployeeChange();
-  showToast(pastCount ? `فریز کرا ❄️ — ${pastCount} ڕۆژ بوو بە نەهاتوو` : 'فریز کرا ❄️');
+  showToast((pastCount ? `فریز کرا ❄️ — ${pastCount} ڕۆژ بوو بە نەهاتوو` : 'فریز کرا ❄️') + (unsavedToday ? ' • ڕۆژی ئەمڕۆ هێشتا سەیڤ نەکراوە، لە ڕۆژانە بە پێشوەخت نەهاتوو دەردەکەوێت' : ''));
 }
 function freezeRemove(){
   const r = scaleQuery(`SELECT name,dept_id,frozen_since,frozen_to FROM employees WHERE id=?`,[freezeEmpId]);
