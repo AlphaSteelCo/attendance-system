@@ -6782,7 +6782,7 @@ function openDayModal(day, focusEid){
         ${codeBadge}
         ${shiftBadge}
         ${hoursBadge}
-        ${arrivalBadge}${(freezeHist.has(eid)||onLeave) ? (dayAttendanceState[eid]==='absent' ? '<span class="miniBadge" style="background:#e8f4fd;">❄️ ئیجازە</span>' : '<span class="miniBadge" style="background:#fff3e0;color:#b45f06;font-weight:700;">❄️ فریزبوو • هاتووە</span>') : ''}
+        ${arrivalBadge}${(freezeHist.has(eid)||onLeave) ? (dayAttendanceState[eid]==='absent' ? '<span class="miniBadge" style="background:#e8f4fd;">❄️ ئیجازە</span>' : '<span class="miniBadge" style="background:#fff3e0;color:#b45f06;font-weight:700;">❄️ ئیجازەبوو • هاتووە</span>') : ''}
       </div>
       <div class="empActionsRow">
         <div class="lateTimeInline" id="lateTimeBox_${eid}">
@@ -7336,7 +7336,7 @@ function getEmpAbsenceData(eid){
   return {name,code,dept:empDept,rows};
 }
 let empAbsData = {name:'',code:'',dept:'',rows:[]};
-function empAbsStatusLabel(st,fz){ if(st==='frozenpresent') return '❄️ فریزبوو • هاتووە'; return (st==='late' ? '🕒 درەنگ' : '✘ نەهاتوو') + (fz ? ' ❄️' : ''); }
+function empAbsStatusLabel(st,fz){ if(st==='frozenpresent') return '❄️ ئیجازەبوو • هاتووە'; return (st==='late' ? '🕒 درەنگ' : '✘ نەهاتوو') + (fz ? ' ❄️' : ''); }
 function rowsByEmpAbsStatus(){
   const st = (document.getElementById('empAbsStatusSel')||{}).value || 'all';
   return st==='all' ? empAbsData.rows : empAbsData.rows.filter(r=>r.status===st);
@@ -7440,7 +7440,7 @@ function renderEmpAbsences(){
   const abs = rows.filter(r=>r.status==='absent').length;
   const late = rows.filter(r=>r.status==='late').length;
   const fpz = rows.filter(r=>r.status==='frozenpresent').length;
-  document.getElementById('empAbsSummary').textContent = rows.length ? `✘ نەهاتوو: ${abs}  •  🕒 درەنگ: ${late}` + (fpz ? `  •  ❄️ فریزبوو و هاتووە: ${fpz}` : '') + `  •  کۆ: ${rows.length}` : '';
+  document.getElementById('empAbsSummary').textContent = rows.length ? `✘ نەهاتوو: ${abs}  •  🕒 درەنگ: ${late}` + (fpz ? `  •  ❄️ ئیجازەبوو و هاتووە: ${fpz}` : '') + `  •  کۆ: ${rows.length}` : '';
   const list = document.getElementById('empAbsList');
   const pb = document.getElementById('empAbsPrintBtn');
   if(!rows.length){
