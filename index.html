@@ -759,6 +759,7 @@ const SQL_WASM_BASE64 = "AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGA
   .empAbsTbl th{background:#eee;position:sticky;top:0;z-index:1;}
   .empAbsTbl td.eaNote{text-align:right;font-size:11.5px;}
   .empAbsTbl .eaEditBtn{border:none;background:transparent;cursor:pointer;font-size:13px;padding:0 3px;}
+  .empAbsTbl .ea-frozen{color:#b45f06;font-weight:700;}
   .empAbsTbl .ea-late{color:#a25f08;font-weight:700;}
   .empAbsTbl .ea-absent{color:#b30000;font-weight:700;}
   .empAbsTbl tr.ea-fri td{background:#e6f4ea;}
@@ -2265,6 +2266,12 @@ function ensureSchema(){
   }
   // یەکجار: پاککردنەوەی ئەو ڕۆژە نەهاتووانەی وەشانی پێشووی فریز بە خۆکار دروستی کردبوون (تێبینیان ❄️یە)، بۆ ئەوەی ڕۆژەکان وەک نەکراو دەربکەون
   db.run(`CREATE TABLE IF NOT EXISTS app_flags (key TEXT PRIMARY KEY, val TEXT)`);
+  db.run(`CREATE TABLE IF NOT EXISTS employee_freezes (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, from_int INTEGER NOT NULL, to_int INTEGER NOT NULL, reason TEXT, created_at TEXT)`);
+  const flHist = db.exec(`SELECT val FROM app_flags WHERE key='freeze_hist_v1'`);
+  if(!(flHist.length && flHist[0].values.length)){
+    db.run(`INSERT INTO employee_freezes (employee_id,from_int,to_int,reason,created_at) SELECT id,frozen_since,frozen_to,COALESCE(frozen_note,'ئیجازە'),datetime('now') FROM employees WHERE COALESCE(frozen,0)=1 AND frozen_since IS NOT NULL AND frozen_to IS NOT NULL`);
+    db.run(`INSERT OR REPLACE INTO app_flags (key,val) VALUES ('freeze_hist_v1','1')`);
+  }
   const flCl = db.exec(`SELECT val FROM app_flags WHERE key='freeze_cleanup_v1'`);
   if(!(flCl.length && flCl[0].values.length)){
     db.run(`DELETE FROM employee_attendance WHERE note LIKE '❄️%'`);
@@ -5469,6 +5476,8 @@ function freezeApply(){
       if(changed) pastCount++;
     }
   }
+  if(oldFrom && oldTo) db.run(`DELETE FROM employee_freezes WHERE employee_id=? AND from_int=? AND to_int=?`,[freezeEmpId,oldFrom,oldTo]);
+  db.run(`INSERT INTO employee_freezes (employee_id,from_int,to_int,reason,created_at) VALUES (?,?,?,?,?)`,[freezeEmpId,from,to,reason,new Date().toISOString()]);
   db.run(`UPDATE employees SET frozen=1, frozen_since=?, frozen_to=?, frozen_note=? WHERE id=?`,[from,to,reason,freezeEmpId]);
   bumpDeptChange(did,'Upd','کارمەند فریز کرا (ئیجازە)',`${name}: ${intDmy(from)} ← ${intDmy(to)}`);
   persistLocal(); debouncedSync();
@@ -6742,6 +6751,7 @@ function openDayModal(day, focusEid){
   }
 
   const arrivalMap = arrivalMapForDay(currentDeptId, dayInt);
+  const freezeHist = new Set(scaleQuery(`SELECT DISTINCT employee_id FROM employee_freezes WHERE from_int<=? AND to_int>=?`,[dayInt,dayInt]).map(r=>r[0]));
   empRes[0].values.forEach(([eid,name,code,shiftType,hours,deptSince,sinceBlank,fzFrom,fzTo,fzNote])=>{
     // کارمەندی فریزکراو (ئیجازە): لەو ڕۆژانەدا بە پێشوەخت «نەهاتوو» هەڵدەبژێردرێت، بەڵام تا سەیڤ نەکرێت تۆمار نابێت
     const onLeave = !!(fzFrom && fzTo && dayInt>=fzFrom && dayInt<=fzTo && !statusMap[eid]);
@@ -6772,7 +6782,7 @@ function openDayModal(day, focusEid){
         ${codeBadge}
         ${shiftBadge}
         ${hoursBadge}
-        ${arrivalBadge}${onLeave?'<span class="miniBadge" style="background:#e8f4fd;">❄️ ئیجازە</span>':''}
+        ${arrivalBadge}${(freezeHist.has(eid)||onLeave) ? (dayAttendanceState[eid]==='absent' ? '<span class="miniBadge" style="background:#e8f4fd;">❄️ ئیجازە</span>' : '<span class="miniBadge" style="background:#fff3e0;color:#b45f06;font-weight:700;">❄️ فریزبوو • هاتووە</span>') : ''}
       </div>
       <div class="empActionsRow">
         <div class="lateTimeInline" id="lateTimeBox_${eid}">
@@ -7307,15 +7317,26 @@ function getEmpAbsenceData(eid){
   const name = info.length && info[0].values.length ? info[0].values[0][0] : '';
   const code = info.length && info[0].values.length ? (info[0].values[0][1]||'') : '';
   const res = db.exec(`SELECT ea.year,ea.month,ea.day,COALESCE(d.name,'-'),ea.note,ea.status,ea.start_time,ea.end_time,COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) FROM employee_attendance ea LEFT JOIN departments d ON d.id=COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) WHERE ea.employee_id=${eid} AND ea.status IN ('absent','late') ORDER BY ea.year,ea.month,ea.day`);
+  const fzRows = scaleQuery(`SELECT from_int,to_int FROM employee_freezes WHERE employee_id=?`,[eid]);
+  const inFz = (y,m,d)=>{ const di=y*10000+m*100+d; return fzRows.some(([a,b])=>di>=a && di<=b); };
   const rows = res.length ? res[0].values.map(([y,m,d,deptName,note,status,st,en,rowDeptId])=>{
     const wd = KU_WEEKDAYS_FULL[new Date(y,m-1,d).getDay()];
     const parts = []; if(st) parts.push(st); if(en) parts.push(en);
-    return {y,m,d,deptName,deptId:rowDeptId,note:note||'',wd,status,timeStr:parts.join(' — '),isFri:new Date(y,m-1,d).getDay()===5};
+    return {y,m,d,deptName,deptId:rowDeptId,note:note||'',wd,status,fz:inFz(y,m,d),timeStr:parts.join(' — '),isFri:new Date(y,m-1,d).getDay()===5};
   }) : [];
+  // تەنها سوپەر ئەدمین: ڕۆژانی فریز کە بە «هاتوو» هەژمار کراون
+  if(currentUser && currentUser.role==='admin' && fzRows.length){
+    const pr = db.exec(`SELECT ea.year,ea.month,ea.day,COALESCE(d.name,'-'),ea.note,COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) FROM employee_attendance ea LEFT JOIN departments d ON d.id=COALESCE(ea.dept_id,(SELECT dept_id FROM employees WHERE id=ea.employee_id)) WHERE ea.employee_id=${eid} AND ea.status='present'`);
+    if(pr.length) pr[0].values.forEach(([y,m,d,deptName,note,rowDeptId])=>{
+      if(!inFz(y,m,d)) return;
+      rows.push({y,m,d,deptName,deptId:rowDeptId,note:note||'',wd:KU_WEEKDAYS_FULL[new Date(y,m-1,d).getDay()],status:'frozenpresent',fz:true,timeStr:'',isFri:new Date(y,m-1,d).getDay()===5});
+    });
+    rows.sort((a,b)=> (a.y*10000+a.m*100+a.d) - (b.y*10000+b.m*100+b.d));
+  }
   return {name,code,dept:empDept,rows};
 }
 let empAbsData = {name:'',code:'',dept:'',rows:[]};
-function empAbsStatusLabel(st){ return st==='late' ? '🕒 درەنگ' : '✘ نەهاتوو'; }
+function empAbsStatusLabel(st,fz){ if(st==='frozenpresent') return '❄️ فریزبوو • هاتووە'; return (st==='late' ? '🕒 درەنگ' : '✘ نەهاتوو') + (fz ? ' ❄️' : ''); }
 function rowsByEmpAbsStatus(){
   const st = (document.getElementById('empAbsStatusSel')||{}).value || 'all';
   return st==='all' ? empAbsData.rows : empAbsData.rows.filter(r=>r.status===st);
@@ -7418,7 +7439,8 @@ function renderEmpAbsences(){
   document.getElementById('empAbsMonthSel').style.display = hasAny ? '' : 'none';
   const abs = rows.filter(r=>r.status==='absent').length;
   const late = rows.filter(r=>r.status==='late').length;
-  document.getElementById('empAbsSummary').textContent = rows.length ? `✘ نەهاتوو: ${abs}  •  🕒 درەنگ: ${late}  •  کۆ: ${rows.length}` : '';
+  const fpz = rows.filter(r=>r.status==='frozenpresent').length;
+  document.getElementById('empAbsSummary').textContent = rows.length ? `✘ نەهاتوو: ${abs}  •  🕒 درەنگ: ${late}` + (fpz ? `  •  ❄️ فریزبوو و هاتووە: ${fpz}` : '') + `  •  کۆ: ${rows.length}` : '';
   const list = document.getElementById('empAbsList');
   const pb = document.getElementById('empAbsPrintBtn');
   if(!rows.length){
@@ -7428,7 +7450,7 @@ function renderEmpAbsences(){
   }
   if(pb) pb.style.display = '';
   const html = groupEmpAbsByMonth(rows).map(g=>{
-    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':'ea-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote" id="eaNote_${r.y}_${r.m}_${r.d}">${empAbsNoteCellHtml(r)}</td></tr>`).join('');
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="ea-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'ea-late':(r.status==='frozenpresent'?'ea-frozen':'ea-absent')}">${empAbsStatusLabel(r.status,r.fz)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="eaNote" id="eaNote_${r.y}_${r.m}_${r.d}">${empAbsNoteCellHtml(r)}</td></tr>`).join('');
     return `<div class="eaMonthTitle">${KURDISH_MONTHS[g.m-1]} ${g.y} <span class="dupBadge">${g.rows.length}</span></div><div class="empAbsTblWrap"><table class="empAbsTbl"><thead><tr><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead><tbody>${trs}</tbody></table></div>`;
   }).join('');
   list.innerHTML = html;
@@ -7450,7 +7472,7 @@ function printEmpAbsences(){
   const late = rows.filter(r=>r.status==='late').length;
   const printedAt = new Date().toLocaleString('en-GB');
   const tablesHtml = groupEmpAbsByMonth(rows).map(g=>{
-    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':'pr-absent'}">${empAbsStatusLabel(r.status)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
+    const trs = g.rows.map((r,i)=>`<tr${r.isFri?' class="pr-fri"':''}><td>${r.d} ${KURDISH_MONTHS[r.m-1]} ${r.y}</td><td>${r.wd}</td><td class="${r.status==='late'?'pr-late':(r.status==='frozenpresent'?'pr-frozen':'pr-absent')}">${empAbsStatusLabel(r.status,r.fz)}</td><td>${escapeHtml(r.status==='late' ? (r.timeStr||'\u2014') : '\u2014')}</td><td class="prNote">${escapeHtml(r.note)}</td></tr>`).join('');
     return `<div class="prMonth">${KURDISH_MONTHS[g.m-1]} ${g.y}</div>\n  <table>\n    <thead><tr><th>بەروار</th><th>ڕۆژ</th><th>باری ئامادەبوون</th><th>کاتی هاتن / ڕۆشتن</th><th>تێبینی</th></tr></thead>\n    <tbody>${trs}</tbody>\n  </table>`;
   }).join('\n');
   const html = `<!DOCTYPE html>
@@ -7469,7 +7491,7 @@ function printEmpAbsences(){
   th,td{ border:1px solid #888; padding:7px 8px; text-align:center; }
   th{ background:#eee; }
   .prNote{ text-align:right; font-size:12px; }
-  .pr-late{ color:#a25f08; font-weight:700; }
+  .pr-late{ color:#a25f08; font-weight:700; } .pr-frozen{ color:#b45f06; font-weight:700; }
   .pr-absent{ color:#b30000; font-weight:700; }
   tr.pr-fri td{ background:#e6f4ea; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   tr{ page-break-inside:avoid; }
